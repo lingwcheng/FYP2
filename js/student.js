@@ -94,8 +94,17 @@ onAuthStateChanged(auth, async (user) => {
     }
     currentUser = user;
     const profile = await DB.getUserProfile(user.uid);
+
+    // 防止老师账号误入学生端，自动跳回老师后台
+    if (profile && profile.role && profile.role.toLowerCase() !== "student") {
+        window.location.href = "teacher.html";
+        return;
+    }
+
     currentProfile = profile || { uid: user.uid, name: user.email.split("@")[0], role: "student" };
-    studentNameEl.textContent = currentProfile.name || "Student";
+    studentNameEl.textContent = currentProfile.className
+        ? `${currentProfile.name} (${currentProfile.className})`
+        : (currentProfile.name || "Student");
 
     // 若从 report.html 带参数跳回来直接切到对应 tab
     const urlTab = new URLSearchParams(window.location.search).get("tab");

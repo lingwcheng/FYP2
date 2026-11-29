@@ -89,6 +89,8 @@ const autopickBtn = document.getElementById("autopick-btn");
 const cartMixSummaryEl = document.getElementById("cart-mix-summary");
 const cartListEl = document.getElementById("cart-list");
 const testTitleInput = document.getElementById("test-title-input");
+const bankTimeLimitEl = document.getElementById("bank-time-limit");
+const bankAntiCheatEl = document.getElementById("bank-anti-cheat");
 const generateBankTestBtn = document.getElementById("generate-bank-test-btn");
 const publishedTestsListEl = document.getElementById("published-tests-list");
 
@@ -118,6 +120,8 @@ const pendingCountEl = document.getElementById("pending-count");
 const reviewListEl = document.getElementById("review-list");
 const aiSelectedCountEl = document.getElementById("ai-selected-count");
 const aiTestTitleEl = document.getElementById("ai-test-title");
+const aiTimeLimitEl = document.getElementById("ai-time-limit");
+const aiAntiCheatEl = document.getElementById("ai-anti-cheat");
 const approveAddCartBtn = document.getElementById("approve-add-cart-btn");
 const approveAndPublishBtn = document.getElementById("approve-and-publish-btn");
 const approveOnlyBtn = document.getElementById("approve-only-btn");
@@ -129,6 +133,7 @@ const createForm = document.getElementById("create-q-form");
 const saveQBtn = document.getElementById("save-q-btn");
 
 // 视图 4：班级诊断分析
+const analyticsClassFilterEl = document.getElementById("analytics-class-filter");
 const analyticsSubjectFilterEl = document.getElementById("analytics-subject-filter");
 const analyticsTestFilterEl = document.getElementById("analytics-test-filter");
 const seedDemoResultsBtn = document.getElementById("seed-demo-results-btn");
@@ -296,6 +301,11 @@ onAuthStateChanged(auth, async (user) => {
         DB.getTagQuotaLimit()
     ]);
 
+    if (profile && profile.role && profile.role.toLowerCase() !== "teacher") {
+        window.location.href = "student.html";
+        return;
+    }
+
     currentUserProfile = profile || { uid: user.uid, name: user.email, role: "teacher" };
     teacherNameEl.textContent = currentUserProfile.name || "Teacher";
 
@@ -351,6 +361,7 @@ async function refreshCloudData() {
         renderPublishedTests();
         renderReviewQueue(pendingList);
         populateAnalyticsTestFilter();
+        populateAnalyticsClassFilter();
 
         if (document.getElementById("view-analytics").classList.contains("active")) {
             renderClassAnalytics();
@@ -775,13 +786,21 @@ generateBankTestBtn.addEventListener("click", async () => {
     }
 
     const title = testTitleInput.value.trim() || `Standard 6 Diagnostic Test (${chosen.length} Qs)`;
-    await publishAssessmentWithPin(title, chosen, generateBankTestBtn);
+    const timeLimitMinutes = Math.max(0, parseInt(bankTimeLimitEl?.value, 10) || 0);
+    const strictAntiCheat = Boolean(bankAntiCheatEl?.checked);
+
+    await publishAssessmentWithPin(title, chosen, generateBankTestBtn, {
+        timeLimitMinutes,
+        strictAntiCheat
+    });
     selectedCartIds.clear();
     testTitleInput.value = "";
+    if (bankTimeLimitEl) bankTimeLimitEl.value = "";
+    if (bankAntiCheatEl) bankAntiCheatEl.checked = false;
     await refreshCloudData();
 });
 
-async function publishAssessmentWithPin(title, questionObjects, triggerBtn) {
+async function publishAssessmentWithPin(title, questionObjects, triggerBtn, options = {}) {
     const originalText = triggerBtn.textContent;
     triggerBtn.disabled = true;
     triggerBtn.textContent = "Generating Test PIN...";
@@ -799,6 +818,8 @@ async function publishAssessmentWithPin(title, questionObjects, triggerBtn) {
             selectedTags: allTags,
             questionIds: questionObjects.map((q) => q.id),
             questionCount: questionObjects.length,
+            timeLimitMinutes: options.timeLimitMinutes || 0,
+            strictAntiCheat: Boolean(options.strictAntiCheat),
             createdBy: currentUserProfile?.uid || "teacher",
             teacherName: currentUserProfile?.name || "Teacher"
         });
@@ -825,7 +846,11 @@ function renderPublishedTests() {
             <div class="pin-card">
                 <div style="min-width:0;">
                     <div style="font-weight:600; font-size:0.86rem; color:#1e1b4b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.title)}</div>
-                    <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(a.subject)} • ${a.questionIds?.length || 0} Qs</div>
+                    <div style="font-size:0.75rem; color:#64748b;">
+                        ${escapeHtml(a.subject)} • ${a.questionIds?.length || 0} Qs •
+                        ${Number(a.timeLimitMinutes) > 0 ? `⏱️ ${a.timeLimitMinutes}m` : "⏱️ Untimed"}
+                        ${a.strictAntiCheat ? " • 🔒 Strict" : ""}
+                    </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                     <span class="pin-code-pill">${escapeHtml(a.pin)}</span>
@@ -1245,7 +1270,7 @@ aiGenForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const subject = aiSubjectEl.value;
     const grade = aiGradeEl.value;
-    const count = Math.min(15, Math.max(1, parseInt(aiCountEl.value, 10) || 1));
+    const totalCount = Math.min(40, Math.max(1, parseInt(aiCountEl.value, 10) || 1));
     const difficulty = aiDifficultyEl.value;
     const chosenTags = Array.from(selectedAiGenTags);
 
@@ -1254,68 +1279,88 @@ aiGenForm.addEventListener("submit", async (e) => {
         return;
     }
 
+    const BATCH_SIZE = 10;
+    const totalBatches = Math.ceil(totalCount / BATCH_SIZE);
+    let totalSaved = 0;
+
     aiGenBtn.disabled = true;
-    aiGenBtn.textContent = `⏳ Step 1: Gemini Drafting ${count} Qs → Step 2: Groq Verifying...`;
 
     try {
-        const response = await fetch("../api/ai_handler.php", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ subject, grade, tags: chosenTags, difficulty, count })
-        });
+        for (let b = 0; b < totalBatches; b++) {
+            const currentBatchCount = Math.min(BATCH_SIZE, totalCount - b * BATCH_SIZE);
+            aiGenBtn.textContent =
+                totalBatches > 1
+                    ? `⏳ Batch ${b + 1}/${totalBatches}: Generating ${currentBatchCount} Qs (${totalSaved}/${totalCount} done)...`
+                    : `⏳ Step 1: Gemini Drafting ${currentBatchCount} Qs → Step 2: Groq Verifying...`;
 
-        const rawText = await response.text();
-        let result;
-        try {
-            result = JSON.parse(rawText);
-        } catch {
-            throw new Error(`Server returned non-JSON (HTTP ${response.status}): ${rawText.slice(0, 200)}`);
-        }
-
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || `Dual-AI API request failed (HTTP ${response.status}).`);
-        }
-
-        const drafts = result.questions || [];
-        if (drafts.length === 0) {
-            throw new Error("No valid questions were returned by the AI pipeline.");
-        }
-
-        for (const draft of drafts) {
-            const newId = await DB.saveQuestion({
-                subject,
-                tags: [grade, subject, draft.tag, draft.difficulty],
-                difficulty: draft.difficulty,
-                questionText: draft.questionText,
-                options: draft.options,
-                correctIndex: draft.correctIndex,
-                correctAnswer: draft.options[draft.correctIndex],
-                explanation: draft.explanation,
-                status: "pending",
-                source: "Dual-AI",
-                aiVerification: {
-                    generator: result.generatorModel || "Gemini 3.5 Flash-Lite",
-                    reviewer: result.reviewerModel || "GPT-OSS 120B (Groq)",
-                    status: draft.verificationStatus || "Verified",
-                    notes: draft.reviewNotes
-                }
+            const response = await fetch("../api/ai_handler.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    subject,
+                    grade,
+                    tags: chosenTags,
+                    difficulty,
+                    count: currentBatchCount
+                })
             });
-            selectedAiReviewIds.add(newId);
-            uncheckedAiReviewIds.delete(newId);
+
+            const rawText = await response.text();
+            let result;
+            try {
+                result = JSON.parse(rawText);
+            } catch {
+                throw new Error(`Batch ${b + 1} returned non-JSON (HTTP ${response.status}): ${rawText.slice(0, 150)}`);
+            }
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || `Batch ${b + 1} failed (HTTP ${response.status}).`);
+            }
+
+            const drafts = result.questions || [];
+            if (drafts.length === 0) {
+                throw new Error(`Batch ${b + 1} returned 0 valid questions.`);
+            }
+
+            for (const draft of drafts) {
+                const newId = await DB.saveQuestion({
+                    subject,
+                    tags: [grade, subject, draft.tag, draft.difficulty],
+                    difficulty: draft.difficulty,
+                    questionText: draft.questionText,
+                    options: draft.options,
+                    correctIndex: draft.correctIndex,
+                    correctAnswer: draft.options[draft.correctIndex],
+                    explanation: draft.explanation,
+                    status: "pending",
+                    source: "Dual-AI",
+                    aiVerification: {
+                        generator: result.generatorModel || "Gemini 3.5 Flash-Lite",
+                        reviewer: result.reviewerModel || "GPT-OSS 120B (Groq)",
+                        status: draft.verificationStatus || "Verified",
+                        notes: draft.reviewNotes
+                    }
+                });
+                selectedAiReviewIds.add(newId);
+                uncheckedAiReviewIds.delete(newId);
+                totalSaved++;
+            }
+
+            // 每批完成后实时刷新右侧待审核列表
+            await refreshCloudData();
         }
 
         if (!aiTestTitleEl.value.trim()) {
-            aiTestTitleEl.value = `${grade} ${subject} AI Test (${chosenTags.slice(0, 2).join(", ")})`;
+            aiTestTitleEl.value = `${grade} ${subject} AI Test (${totalSaved} Qs)`;
         }
 
-        await refreshCloudData();
-        const timingNote = result.timings
-            ? `\n(Gemini: ${result.timings.geminiSec}s | Groq: ${result.timings.groqSec}s)`
-            : "";
-        alert(`🤖 ${drafts.length} Dual-AI questions generated & verified!${timingNote}\nReview, edit, or uncheck unwanted ones on the right.`);
+        alert(`🤖 ${totalSaved} Dual-AI questions generated & verified (${totalBatches} batch${totalBatches > 1 ? "es" : ""})!\nReview, edit, or uncheck unwanted ones on the right.`);
     } catch (err) {
         console.error("Dual-AI Gen Error:", err);
-        alert("❌ Dual-AI Generation Failed:\n" + err.message);
+        const partialNote = totalSaved > 0
+            ? `\n(${totalSaved} questions from earlier batches were already saved to Pending Review.)`
+            : "";
+        alert("❌ Dual-AI Generation Failed:\n" + err.message + partialNote);
     } finally {
         aiGenBtn.disabled = false;
         aiGenBtn.textContent = "✨ Generate & Cross-Verify";
@@ -1549,7 +1594,15 @@ approveAndPublishBtn.addEventListener("click", async () => {
         }
 
         const title = aiTestTitleEl.value.trim() || `Standard 6 AI Test (${pendingChosen.length} Qs)`;
-        await publishAssessmentWithPin(title, pendingChosen, approveAndPublishBtn);
+        const timeLimitMinutes = Math.max(0, parseInt(aiTimeLimitEl?.value, 10) || 0);
+        const strictAntiCheat = Boolean(aiAntiCheatEl?.checked);
+        await publishAssessmentWithPin(title, pendingChosen, approveAndPublishBtn, {
+            timeLimitMinutes,
+            strictAntiCheat
+        });
+        
+        if (aiTimeLimitEl) aiTimeLimitEl.value = "";
+        if (aiAntiCheatEl) aiAntiCheatEl.checked = false;
 
         const newlyApprovedIds = pendingChosen.map((q) => q.id);
         const affectedTags = extractKssrTopicTags(pendingChosen);
@@ -1740,6 +1793,28 @@ analyticsSubjectFilterEl.addEventListener("change", () => {
     renderClassAnalytics();
 });
 analyticsTestFilterEl.addEventListener("change", renderClassAnalytics);
+function populateAnalyticsClassFilter() {
+    if (!analyticsClassFilterEl) return;
+    const prev = analyticsClassFilterEl.value || "ALL";
+    const classSet = new Set();
+
+    allResultsCache.forEach((r) => {
+        if (r.studentClass && r.studentClass !== "Unassigned") {
+            classSet.add(r.studentClass);
+        }
+    });
+
+    const sortedClasses = Array.from(classSet).sort();
+    analyticsClassFilterEl.innerHTML =
+        `<option value="ALL">All Classes</option>` +
+        sortedClasses.map((c) => `<option value="${escapeHtml(c)}">Class ${escapeHtml(c)}</option>`).join("");
+
+    if (prev !== "ALL" && classSet.has(prev)) {
+        analyticsClassFilterEl.value = prev;
+    }
+}
+
+analyticsClassFilterEl?.addEventListener("change", renderClassAnalytics);
 
 radarModeWeak5Btn.addEventListener("click", () => {
     radarViewMode = "weakest5";
@@ -1757,10 +1832,12 @@ radarModeAllBtn.addEventListener("click", () => {
 
 function renderClassAnalytics() {
     const subject = analyticsSubjectFilterEl.value;
+    const selectedClass = analyticsClassFilterEl?.value || "ALL";
     const selectedTestKey = analyticsTestFilterEl.value;
 
     const filtered = allResultsCache.filter((r) => {
         if (r.subject !== subject) return false;
+        if (selectedClass !== "ALL" && (r.studentClass || "Unassigned") !== selectedClass) return false;
         if (selectedTestKey !== "ALL" && (r.pin || r.testTitle || "General") !== selectedTestKey) return false;
         return true;
     });
@@ -1931,6 +2008,12 @@ function renderClassAnalytics() {
             const pbdCellHtml = r.teacherPbd
                 ? `<span class="pbd-pill pbd-graded">✅ ${escapeHtml(r.teacherPbd)} • ${escapeHtml(getPbdLabel(r.teacherPbd))}</span>`
                 : `<span class="pbd-pill pbd-pending">⏳ Pending (Ref: ${refPbd.tp})</span>`;
+            const isAntiCheatSubmit = r.submitReason === "anti_cheat" || (r.autoSubmitted && Number(r.tabSwitches) >= 3);
+            const answeredNum = r.answeredCount ?? (r.reviewLog ? r.reviewLog.filter((x) => x.studentIndex !== null).length : r.totalQuestions);
+            const stoppedQ = r.stoppedAtQuestion || answeredNum;
+            const antiCheatBadge = isAntiCheatSubmit
+                ? `<div style="margin-top:4px;"><span class="pbd-pill pbd-low">🚨 Anti-Cheat Auto-Submit (Reached Q${stoppedQ}/${r.totalQuestions ?? 0})</span></div>`
+                : "";
 
             const dateStr = r.completedAt?.seconds
                 ? new Date(r.completedAt.seconds * 1000).toLocaleString("en-MY", {
@@ -1945,7 +2028,9 @@ function renderClassAnalytics() {
                 <tr class="clickable-row" data-result-id="${r.id}">
                     <td>
                         <strong>${escapeHtml(r.studentName || "Student")}</strong>
+                        ${r.studentClass && r.studentClass !== "Unassigned" ? ` <span class="q-tag tag-sub" style="font-size:0.68rem;">${escapeHtml(r.studentClass)}</span>` : ""}
                         ${r.isDemo ? ' <span class="q-tag" style="font-size:0.65rem;">Demo</span>' : ""}
+                        ${antiCheatBadge}
                     </td>
                     <td>${escapeHtml(r.testTitle || "Diagnostic Test")} <span style="color:#6d28d9; font-family:monospace; font-weight:600;">#${escapeHtml(r.pin || "—")}</span></td>
                     <td><strong>${r.score ?? 0}/${r.totalQuestions ?? 0}</strong> (${pct}%)</td>
@@ -1997,8 +2082,15 @@ function openStudentEvalModal(resultId) {
         });
 
     const sortedWeakFirst = [...tagEntries].sort((a, b) => a.pct - b.pct);
-
-    evalTagListEl.innerHTML = sortedWeakFirst.length
+    const isAntiCheatSubmit = rec.submitReason === "anti_cheat" || (rec.autoSubmitted && Number(rec.tabSwitches) >= 3);
+    const answeredNum = rec.answeredCount ?? (rec.reviewLog ? rec.reviewLog.filter((x) => x.studentIndex !== null).length : rec.totalQuestions);
+    const stoppedQ = rec.stoppedAtQuestion || answeredNum;
+    const antiCheatBannerHtml = isAntiCheatSubmit
+        ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:10px 12px; font-size:0.8rem; font-weight:600; margin-bottom:6px;">
+               🚨 Force-Submitted by Anti-Cheat (${rec.tabSwitches || 3} tab switches) — Student reached Question ${stoppedQ} of ${rec.totalQuestions ?? 0} (${answeredNum} answered).
+           </div>`
+        : "";
+    evalTagListEl.innerHTML = antiCheatBannerHtml + (sortedWeakFirst.length
         ? sortedWeakFirst
               .map((item) => {
                   const isWeak = item.pct < 65;
@@ -2018,7 +2110,7 @@ function openStudentEvalModal(resultId) {
                   `;
               })
               .join("")
-        : '<div class="empty-bank" style="padding:14px;">No per-tag breakdown recorded.</div>';
+        : '<div class="empty-bank" style="padding:14px;">No per-tag breakdown recorded.</div>');
 
     studentEvalModal.classList.add("show");
 

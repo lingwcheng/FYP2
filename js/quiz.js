@@ -1,4 +1,4 @@
-// === js/quiz.js (云端真实考场：拉取 PIN 考卷/System Bank 自测题 + 防作弊切屏计数 + 交卷写入 Firestore) ===
+// === js/quiz.js (云端真实考场：纯净无标签做题 + 可选倒计时 + 大考 3 次切屏自动交卷 + Self-Practice 无压模式) ===
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
@@ -41,6 +41,8 @@ let remainingSeconds = 0;
 let tabSwitchCount = 0;
 let lastCheatTimestamp = 0;
 let isSubmitting = false;
+let isStrictExam = false;
+const MAX_TAB_SWITCHES = 3;
 
 // DOM 引用
 const sidebarStudentNameEl = document.getElementById("sidebar-student-name");
@@ -76,7 +78,7 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// 从题目 tags 中提取真正的 KSSR 知识点标签（排除 Standard 6 / Mathematics / Easy 等元标签）
+// 从题目 tags 中提取真正的 KSSR 知识点标签（供交卷后写入诊断雷达与报告使用）
 function getQuestionTopicTag(q) {
     const tags = q.tags || [];
     const matched = tags.find((t) => ALL_KSSR_TOPIC_TAGS.has(t));
@@ -155,7 +157,9 @@ async function loadQuizFromCloud() {
             activeAssessment = {
                 pin: "PRACTICE",
                 title: `Custom Practice (${subject})`,
-                subject
+                subject,
+                timeLimitMinutes: 0,
+                strictAntiCheat: false
             };
             sidebarTitleEl.textContent = `Custom Practice`;
             sidebarMetaEl.textContent = `${subject} • ${chosenTags.slice(0, 2).join(", ")}${chosenTags.length > 2 ? "…" : ""}`;
@@ -171,9 +175,22 @@ async function loadQuizFromCloud() {
         totalQEl.textContent = quizQuestions.length;
         totalQTopEl.textContent = quizQuestions.length;
 
-        // 每道题默认配 90 秒倒计时
-        remainingSeconds = Math.max(180, quizQuestions.length * 90);
-        startTimer();
+        // 1. 决定是否开启大考防作弊（仅老师勾选 Strict Exam Mode 的正式测验开启；Self-Practice 永不开启）
+        isStrictExam = quizMode === "assessment" && Boolean(activeAssessment?.strictAntiCheat);
+        if (tabSwitchCountEl) {
+            tabSwitchCountEl.textContent = isStrictExam ? `0 / ${MAX_TAB_SWITCHES}` : "Off";
+        }
+
+        // 2. 决定是否开启倒计时（仅老师设置了 > 0 分钟的正式测验开启；Self-Practice 与不限时测验均不倒计时）
+        const configuredMins = quizMode === "assessment" ? (Number(activeAssessment?.timeLimitMinutes) || 0) : 0;
+        if (configuredMins > 0) {
+            remainingSeconds = configuredMins * 60;
+            startTimer();
+        } else {
+            timerBoxEl.classList.remove("urgent");
+            timerDisplayEl.textContent = quizMode === "practice" ? "Untimed Practice" : "Untimed";
+        }
+
         renderQuestion();
     } catch (err) {
         console.error("Load quiz failed:", err);
@@ -185,15 +202,10 @@ async function loadQuizFromCloud() {
 // ================= 2. 题目渲染、题号导航与切换 =================
 function renderQuestion() {
     const q = quizQuestions[currentIndex];
-    const topic = getQuestionTopicTag(q);
 
-    topicTagEl.textContent = `📌 ${topic}`;
-    if (q.difficulty) {
-        diffTagEl.style.display = "inline-block";
-        diffTagEl.textContent = q.difficulty;
-    } else {
-        diffTagEl.style.display = "none";
-    }
+    // 做题界面保持纯净，隐藏知识点标签与难度标签（交卷后在 report.html 诊断报告中展示）
+    if (topicTagEl) topicTagEl.style.display = "none";
+    if (diffTagEl) diffTagEl.style.display = "none";
 
     questionTextEl.textContent = `${currentIndex + 1}. ${q.questionText}`;
     currentQNumEl.textContent = currentIndex + 1;
@@ -257,7 +269,18 @@ optionsGridEl.addEventListener("click", (e) => {
 qNavGridEl.addEventListener("click", (e) => {
     const jumpIdx = e.target.dataset.jump;
     if (jumpIdx === undefined) return;
-    currentIndex = parseInt(jumpIdx, 10);
+    const targetIdx = parseInt(jumpIdx, 10);
+
+    // 允许自由回看已答过的题，但禁止跳过前面未作答的题目
+    if (targetIdx > currentIndex) {
+        const firstUnanswered = userAnswers.findIndex((a) => a === null);
+        if (firstUnanswered !== -1 && targetIdx > firstUnanswered) {
+            alert(`⚠️ Please answer Question ${firstUnanswered + 1} before moving forward.`);
+            return;
+        }
+    }
+
+    currentIndex = targetIdx;
     renderQuestion();
 });
 
@@ -269,23 +292,28 @@ prevBtn.addEventListener("click", () => {
 });
 
 nextBtn.addEventListener("click", async () => {
+    // 强制当前题目必须作答，才能进入下一题或交卷
+    if (userAnswers[currentIndex] === null) {
+        alert("⚠️ Please select an answer before proceeding to the next question.");
+        return;
+    }
+
     if (currentIndex < quizQuestions.length - 1) {
         currentIndex++;
         renderQuestion();
         return;
     }
 
-    const unanswered = userAnswers.filter((a) => a === null).length;
-    if (unanswered > 0) {
-        const proceed = confirm(
-            `You still have ${unanswered} unanswered question(s). Are you sure you want to submit now?`
-        );
-        if (!proceed) return;
-    } else {
-        if (!confirm("Submit your answers now?")) return;
+    const firstUnanswered = userAnswers.findIndex((a) => a === null);
+    if (firstUnanswered !== -1) {
+        alert(`⚠️ Question ${firstUnanswered + 1} is still unanswered. Please complete all questions before submitting.`);
+        currentIndex = firstUnanswered;
+        renderQuestion();
+        return;
     }
 
-    await submitAssessment(false);
+    if (!confirm("Submit your answers now?")) return;
+    await submitAssessment(false, "manual");
 });
 
 leaveQuizBtn.addEventListener("click", () => {
@@ -303,7 +331,7 @@ function startTimer() {
         if (remainingSeconds <= 0) {
             clearInterval(timerInterval);
             alert("⏰ Time is up! Your assessment is being submitted automatically.");
-            submitAssessment(true);
+            submitAssessment(true, "timeout");
         }
     }, 1000);
 }
@@ -316,15 +344,25 @@ function updateTimerDisplay() {
 }
 
 function recordTabSwitch() {
-    if (isSubmitting || quizQuestions.length === 0) return;
+    // 非大考模式（平时小测或 Self-Practice）直接忽略切屏
+    if (!isStrictExam || isSubmitting || quizQuestions.length === 0) return;
+
     const now = Date.now();
     // 1.5 秒内防抖，防止一次切屏同时触发 blur 和 visibilitychange 被记两次
     if (now - lastCheatTimestamp < 1500) return;
     lastCheatTimestamp = now;
 
     tabSwitchCount++;
-    tabSwitchCountEl.textContent = tabSwitchCount;
-    warnNumEl.textContent = tabSwitchCount;
+    tabSwitchCountEl.textContent = `${tabSwitchCount} / ${MAX_TAB_SWITCHES}`;
+    warnNumEl.textContent = `${tabSwitchCount} / ${MAX_TAB_SWITCHES}`;
+
+    if (tabSwitchCount >= MAX_TAB_SWITCHES) {
+        cheatWarningEl.classList.remove("show");
+        alert(`🚨 ${MAX_TAB_SWITCHES} tab switches detected in Strict Exam Mode! Your assessment is being submitted automatically.`);
+        submitAssessment(true, "anti_cheat");
+        return;
+    }
+
     cheatWarningEl.classList.add("show");
 }
 
@@ -341,7 +379,7 @@ closeWarnBtn.addEventListener("click", () => {
 });
 
 // ================= 4. 自动阅卷、计算标签雷达数据并写入 Firestore =================
-async function submitAssessment(isAutoSubmit = false) {
+async function submitAssessment(isAutoSubmit = false, submitReason = "manual") {
     if (isSubmitting) return;
     isSubmitting = true;
     clearInterval(timerInterval);
@@ -387,6 +425,8 @@ async function submitAssessment(isAutoSubmit = false) {
 
         const totalQuestions = quizQuestions.length;
         const percentage = Math.round((correctCount / totalQuestions) * 100);
+        const answeredCount = userAnswers.filter((a) => a !== null).length;
+        const stoppedAtQuestion = currentIndex + 1;
 
         // 决定主科目（确保与老师端 Class Analytics 的 Mathematics / Science 筛选对齐）
         let resolvedSubject = activeAssessment?.subject || "Mathematics";
@@ -399,6 +439,7 @@ async function submitAssessment(isAutoSubmit = false) {
         const resultPayload = {
             studentId: currentUser.uid,
             studentName: currentProfile?.name || "Student",
+            studentClass: currentProfile?.className || "Unassigned",
             mode: quizMode,
             pin: activeAssessment?.pin || "PRACTICE",
             testTitle: activeAssessment?.title || "Standard 6 Diagnostic Quiz",
@@ -410,6 +451,10 @@ async function submitAssessment(isAutoSubmit = false) {
             reviewLog,
             tabSwitches: tabSwitchCount,
             autoSubmitted: isAutoSubmit,
+            autoSubmitted: isAutoSubmit,
+            submitReason,
+            answeredCount,
+            stoppedAtQuestion,
             teacherPbd: null,
             teacherRemark: "",
             isDemo: false

@@ -2,39 +2,115 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - EduSphere</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/login.css">
+    <style>
+        .mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+        }
+        .mode-tab {
+            border: none;
+            background: transparent;
+            padding: 9px;
+            border-radius: 9px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            color: #64748b;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .mode-tab.active {
+            background: #ffffff;
+            color: #4f46e5;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        .role-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .role-btn {
+            padding: 10px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.86rem;
+            cursor: pointer;
+            transition: 0.18s;
+        }
+        .role-btn.active {
+            border-color: #7e22ce;
+            background: #faf5ff;
+            color: #7e22ce;
+            box-shadow: 0 4px 12px rgba(126, 34, 206, 0.12);
+        }
+        .field-hint {
+            font-size: 0.74rem;
+            color: #64748b;
+            margin-top: 4px;
+            display: block;
+        }
+    </style>
 </head>
 <body>
     <div class="login-card">
         <div class="logo">🛡️ EduSphere</div>
-        <p style="color: #64748b; margin-bottom: 30px;">Sign in to your account</p>
-        
+        <p id="auth-subtitle" style="color: #64748b; margin-bottom: 18px;">Sign in with your Name & Class</p>
+
+        <!-- 登录 / 注册切换 -->
+        <div class="mode-tabs">
+            <button type="button" class="mode-tab active" data-mode="login">Sign In</button>
+            <button type="button" class="mode-tab" data-mode="register">Create Account</button>
+        </div>
+
+        <!-- 身份选择 -->
+        <div class="role-selector">
+            <button type="button" class="role-btn active" data-role="student">👨‍🎓 Student</button>
+            <button type="button" class="role-btn" data-role="teacher">👩‍🏫 Teacher</button>
+        </div>
+
         <form id="login-form">
             <div class="input-group">
-                <label>Email Address</label>
-                <input type="email" id="login-email" placeholder="Enter your email" required>
+                <label id="name-label" for="auth-name">Student Full Name</label>
+                <input type="text" id="auth-name" placeholder="e.g. Ali bin Abu" required autocomplete="off">
             </div>
+
+            <div class="input-group" id="class-group">
+                <label for="auth-class">Class</label>
+                <input type="text" id="auth-class" placeholder="e.g. 6A, 6B, 6 Melati" required autocomplete="off">
+                <span class="field-hint">Used to group your test results for your teacher.</span>
+            </div>
+
             <div class="input-group">
-                <label>Password</label>
-                <input type="password" id="login-pwd" placeholder="Enter your password" required>
+                <label for="auth-pwd">Password</label>
+                <input type="password" id="auth-pwd" placeholder="At least 6 characters" minlength="6" required>
             </div>
-            <button type="submit" id="btn-submit" class="btn-login">Login ➔</button>
+
+            <button type="submit" id="btn-submit" class="btn-login">Sign In ➔</button>
         </form>
 
-        <div class="demo-hint">
-            <b>FYP Demo Accounts:</b><br><br>
-            Teacher: teacher@edu.com<br>
-            Student: student@edu.com<br>
-            Password for both: 123456<br><br>
+        <div class="demo-hint" style="margin-top: 20px;">
+            <b>FYP Quick Demo Accounts (Password: 123456)</b><br>
+            👩‍🏫 Teacher: <b>Cikgu Tan</b><br>
+            👨‍🎓 Student 1: <b>Ali bin Abu</b> (Class: <b>6A</b>)<br>
+            👨‍🎓 Student 2: <b>Siti Aminah</b> (Class: <b>6B</b>)<br><br>
             <button type="button" id="setup-demo-btn" style="padding: 6px 12px; cursor: pointer; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 12px;">
-                ⚙️ 首次使用：一键在 Firebase 创建测试账号
+                ⚙️ 首次使用：一键创建 3 个测试账号 (含 6A / 6B)
             </button>
         </div>
     </div>
 
-    <!-- 使用 type="module" 接入 Firebase -->
     <script type="module" src="../js/login.js"></script>
 </body>
 </html>
