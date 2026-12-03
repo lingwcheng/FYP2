@@ -1,4 +1,4 @@
-// === js/login.js (无邮箱零门槛版：姓名 + 班级 + 密码注册/登录，后台自动映射 Firebase Auth) ===
+// === js/login.js (无邮箱零门槛版：姓名 + 班级 + 密码注册/登录，支持首页角色直达) ===
 import { auth } from "./firebase-config.js";
 import {
     signInWithEmailAndPassword,
@@ -8,7 +8,7 @@ import {
 import { DB } from "./db.js";
 
 // 状态
-let authMode = "login";     // "login" | "register"
+let authMode = "login";       // "login" | "register"
 let selectedRole = "student"; // "student" | "teacher"
 
 // DOM 引用
@@ -96,6 +96,13 @@ roleBtns.forEach((btn) => {
         updateFormUI();
     });
 });
+
+// 根据首页传来的 ?role=teacher 或 ?role=student 自动选中对应身份
+const urlRole = new URLSearchParams(window.location.search).get("role");
+if (urlRole === "teacher" || urlRole === "student") {
+    selectedRole = urlRole;
+    roleBtns.forEach((b) => b.classList.toggle("active", b.dataset.role === selectedRole));
+}
 
 updateFormUI();
 

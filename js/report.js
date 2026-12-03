@@ -1,4 +1,4 @@
-// === js/report.js (云端真实报告：读取 Firestore 成绩 + 雷达图 + 老师 PBD 评语 + AI 错因诊断 Remedial) ===
+// === js/report.js (云端真实报告：支持 EN/中文/BM 界面切换 + 多语言 AI 错因诊断 Remedial) ===
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
@@ -12,10 +12,100 @@ const PBD_LABELS = {
     "TP 1": "Needs Support"
 };
 
+const REPORT_I18N = {
+    en: {
+        langLabel: "🌐 Language",
+        filterMistakes: "Mistakes Only",
+        filterAll: "All Questions",
+        correctFrac: "Correct",
+        practiceNotGraded: "📝 Practice Mode (Not Graded)",
+        pendingPbd: "⏳ Pending Teacher PBD Grade",
+        mistakesWord: (n) => `${n} Mistake${n === 1 ? "" : "s"}`,
+        tabAlerts: (n) => `⚠️ ${n} tab-switch alert(s) logged`,
+        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "Competency Radar" : "Topic Mastery"}`,
+        radarSub: (n) => `${n} KSSR topic(s) assessed`,
+        zeroMistakes: '🎉 Amazing job! You made 0 mistakes on this assessment. Click "All Questions" to review every answer.',
+        noDetails: "No question details were recorded for this submission.",
+        qLabel: (n) => `Question ${n}`,
+        badgeCorrect: "✓ Correct",
+        badgeWrong: "✕ Incorrect",
+        yourAns: "Your Answer",
+        correctAns: "Correct Answer",
+        stdSol: "Standard Solution:",
+        aiBtn: "🤖 AI Remedial: Why did I choose this wrong answer?",
+        aiBtnToggle: "✨ Hide / Show AI Remedial",
+        aiLoading: "⏳ AI Analyzing your mistake...",
+        aiAnalyzingText: (ans) => `🔍 Analyzing why you chose "${ans}"...`,
+        remReasonTitle: "🧠 Why You Likely Picked That Option (AI Misconception Analysis)",
+        remFixTitle: "✅ How to Solve It Correctly",
+        remTipLabel: "💡 Quick Tip:",
+        signOut: "🚪 Sign Out"
+    },
+    zh: {
+        langLabel: "🌐 界面与解析语言",
+        filterMistakes: "只看错题",
+        filterAll: "全部题目",
+        correctFrac: "题答对",
+        practiceNotGraded: "📝 自主练习模式（不计 PBD）",
+        pendingPbd: "⏳ 等待老师评定 PBD 等级",
+        mistakesWord: (n) => `错 ${n} 题`,
+        tabAlerts: (n) => `⚠️ 记录了 ${n} 次切屏提醒`,
+        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "能力诊断雷达图" : "知识点掌握度"}`,
+        radarSub: (n) => `共评估 ${n} 个 KSSR 知识点`,
+        zeroMistakes: '🎉 太棒了！本次测验全部答对（0 错题）。点击“全部题目”可查看每题解析。',
+        noDetails: "本次提交暂无逐题记录。",
+        qLabel: (n) => `第 ${n} 题`,
+        badgeCorrect: "✓ 答对",
+        badgeWrong: "✕ 答错",
+        yourAns: "你的答案",
+        correctAns: "正确答案",
+        stdSol: "标准解析：",
+        aiBtn: "🤖 AI 错因解析：为什么我会选错？（中文讲解）",
+        aiBtnToggle: "✨ 收起 / 展开 AI 错因解析",
+        aiLoading: "⏳ AI 正在用中文分析你的错因...",
+        aiAnalyzingText: (ans) => `🔍 正在分析你为什么选了 "${ans}"...`,
+        remReasonTitle: "🧠 你为什么可能会选这个答案（AI 错因诊断）",
+        remFixTitle: "✅ 正确解题步骤",
+        remTipLabel: "💡 避坑小技巧：",
+        signOut: "🚪 退出登录"
+    },
+    ms: {
+        langLabel: "🌐 Bahasa",
+        filterMistakes: "Kesilapan Sahaja",
+        filterAll: "Semua Soalan",
+        correctFrac: "Betul",
+        practiceNotGraded: "📝 Mod Latihan Kendiri (Tiada PBD)",
+        pendingPbd: "⏳ Menunggu Tahap PBD Guru",
+        mistakesWord: (n) => `${n} Kesilapan`,
+        tabAlerts: (n) => `⚠️ ${n} amaran tukar tab direkodkan`,
+        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "Radar Kompetensi" : "Penguasaan Topik"}`,
+        radarSub: (n) => `${n} topik KSSR dinilai`,
+        zeroMistakes: '🎉 Tahniah! Tiada kesilapan dalam ujian ini. Klik "Semua Soalan" untuk semakan penuh.',
+        noDetails: "Tiada perincian soalan direkodkan untuk penghantaran ini.",
+        qLabel: (n) => `Soalan ${n}`,
+        badgeCorrect: "✓ Betul",
+        badgeWrong: "✕ Salah",
+        yourAns: "Jawapan Anda",
+        correctAns: "Jawapan Betul",
+        stdSol: "Penyelesaian Standard:",
+        aiBtn: "🤖 AI Remedial: Mengapa saya pilih jawapan salah ini? (BM)",
+        aiBtnToggle: "✨ Sembunyi / Papar AI Remedial",
+        aiLoading: "⏳ AI sedang menganalisis kesilapan anda...",
+        aiAnalyzingText: (ans) => `🔍 Menganalisis mengapa anda memilih "${ans}"...`,
+        remReasonTitle: "🧠 Mengapa Anda Mungkin Memilih Jawapan Ini (Analisis AI)",
+        remFixTitle: "✅ Langkah Penyelesaian Yang Betul",
+        remTipLabel: "💡 Tip Pantas:",
+        signOut: "🚪 Log Keluar"
+    }
+};
+
+let currentLang = localStorage.getItem("edusphere_lang") || "en";
+if (!REPORT_I18N[currentLang]) currentLang = "en";
+
 let currentReport = null;
 let reportChartInstance = null;
 let currentFilter = "mistakes"; // "mistakes" | "all"
-const remedialCache = new Map(); // 缓存本次页面内已经查过的 AI 错因诊断，避免重复调接口
+const remedialCache = new Map(); // key: `${idx}_${lang}`
 
 // DOM 引用
 const sidebarStudentNameEl = document.getElementById("sidebar-student-name");
@@ -45,13 +135,81 @@ const filterMistakesBtn = document.getElementById("filter-mistakes-btn");
 const filterAllBtn = document.getElementById("filter-all-btn");
 const reviewListEl = document.getElementById("review-list");
 
+function t() {
+    return REPORT_I18N[currentLang] || REPORT_I18N.en;
+}
+
 function escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text ?? "";
     return div.innerHTML;
 }
 
+// 在侧边栏自动注入 EN / 中文 / BM 语言切换器
+function mountLanguageSwitcher() {
+    const sidebar = document.querySelector(".sidebar");
+    if (!sidebar || document.getElementById("edusphere-lang-box")) return;
+
+    const box = document.createElement("div");
+    box.id = "edusphere-lang-box";
+    box.style.cssText =
+        "margin-bottom:10px; padding:10px; background:rgba(255,255,255,0.88); border:1px solid #e2e8f0; border-radius:12px;";
+    box.innerHTML = `
+        <div id="lang-box-title" style="font-size:0.74rem; font-weight:600; color:#64748b; margin-bottom:6px;">${t().langLabel}</div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:5px;">
+            <button type="button" data-set-lang="en" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">EN</button>
+            <button type="button" data-set-lang="zh" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">中文</button>
+            <button type="button" data-set-lang="ms" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">BM</button>
+        </div>
+    `;
+
+    if (logoutBtn && logoutBtn.parentNode === sidebar) {
+        sidebar.insertBefore(box, logoutBtn);
+    } else {
+        sidebar.appendChild(box);
+    }
+
+    box.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-set-lang]");
+        if (!btn) return;
+        const lang = btn.dataset.setLang;
+        if (lang === currentLang) return;
+        currentLang = lang;
+        localStorage.setItem("edusphere_lang", lang);
+        applyLanguageUI();
+    });
+
+    updateLangButtons();
+}
+
+function updateLangButtons() {
+    const titleEl = document.getElementById("lang-box-title");
+    if (titleEl) titleEl.textContent = t().langLabel;
+
+    document.querySelectorAll("[data-set-lang]").forEach((btn) => {
+        const active = btn.dataset.setLang === currentLang;
+        btn.style.background = active ? "#4318FF" : "#ffffff";
+        btn.style.color = active ? "#ffffff" : "#475569";
+        btn.style.borderColor = active ? "#4318FF" : "#cbd5e1";
+    });
+}
+
+function applyLanguageUI() {
+    updateLangButtons();
+    if (filterMistakesBtn) filterMistakesBtn.textContent = t().filterMistakes;
+    if (filterAllBtn) filterAllBtn.textContent = t().filterAll;
+    if (logoutBtn) logoutBtn.textContent = t().signOut;
+
+    if (currentReport) {
+        renderOverview(currentReport);
+        renderCompetencyChart(currentReport);
+        renderReviewList();
+    }
+}
+
 // ================= 1. 认证并加载 Firestore 最新成绩 =================
+mountLanguageSwitcher();
+
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
         window.location.href = "login.html";
@@ -76,12 +234,10 @@ async function loadReportData(uid) {
         const resultId = params.get("id") || localStorage.getItem("latestResultId");
         let rec = null;
 
-        // 优先从 Firestore 读取最新记录（确保能看到老师刚刚评完的 PBD 等级和评语）
         if (resultId) {
             rec = await DB.getResultById(resultId);
         }
 
-        // 若 URL 没有 ID，自动取该学生云端最近一次提交
         if (!rec) {
             const allMine = await DB.getStudentResults(uid);
             if (allMine.length > 0) {
@@ -90,7 +246,6 @@ async function loadReportData(uid) {
             }
         }
 
-        // 兜底读取刚交卷时的本地缓存
         if (!rec) {
             const cachedRaw = localStorage.getItem("latestResultData");
             if (cachedRaw) rec = JSON.parse(cachedRaw);
@@ -103,17 +258,15 @@ async function loadReportData(uid) {
         }
 
         currentReport = rec;
-        renderOverview(rec);
-        renderCompetencyChart(rec);
 
-        // 如果全对（0 道错题），自动切换为显示全部题目
         const mistakesCount = (rec.reviewLog || []).filter((item) => !item.isCorrect).length;
         if (mistakesCount === 0) {
             currentFilter = "all";
             filterAllBtn.classList.add("active");
             filterMistakesBtn.classList.remove("active");
         }
-        renderReviewList();
+
+        applyLanguageUI();
     } catch (err) {
         console.error("Load report failed:", err);
         reportSubtitleEl.textContent = "Failed to load report: " + err.message;
@@ -136,9 +289,8 @@ function renderOverview(rec) {
 
     cardStudentNameEl.textContent = rec.studentName || sidebarStudentNameEl.textContent;
     accuracyPctEl.textContent = `${pct}%`;
-    scoreFractionEl.textContent = `${score} / ${total} Correct`;
+    scoreFractionEl.textContent = `${score} / ${total} ${t().correctFrac}`;
 
-    // 圆形进度环（周长 = 2 * π * 56 ≈ 351.86）
     const circumference = 351.86;
     const offset = circumference - (pct / 100) * circumference;
     accuracyRingEl.style.strokeDashoffset = offset;
@@ -154,10 +306,9 @@ function renderOverview(rec) {
         });
     }
 
-    // 老师官方 PBD 等级与评语卡片
     if (isPractice) {
         pbdCardEl.className = "mini-card";
-        pbdGradeValEl.textContent = "📝 Practice Mode (Not Graded)";
+        pbdGradeValEl.textContent = t().practiceNotGraded;
         pbdRemarkBoxEl.style.display = "none";
     } else if (rec.teacherPbd) {
         pbdCardEl.className = "mini-card pbd-banner";
@@ -171,22 +322,21 @@ function renderOverview(rec) {
         }
     } else {
         pbdCardEl.className = "mini-card pbd-banner pending";
-        pbdGradeValEl.textContent = "⏳ Pending Teacher PBD Grade";
+        pbdGradeValEl.textContent = t().pendingPbd;
         pbdRemarkBoxEl.style.display = "none";
     }
 
     statSubjectEl.textContent = isPractice ? `${rec.subject} (Practice)` : `${rec.subject} • PIN #${rec.pin || "—"}`;
-    statMistakesEl.textContent = `${mistakes} Mistake${mistakes === 1 ? "" : "s"}`;
+    statMistakesEl.textContent = t().mistakesWord(mistakes);
     statMistakesEl.style.color = mistakes === 0 ? "#16a34a" : "#dc2626";
 
     if (!isPractice && Number(rec.tabSwitches) > 0) {
         statTabAlertsEl.style.display = "block";
-        statTabAlertsEl.textContent = `⚠️ ${rec.tabSwitches} tab-switch alert(s) logged`;
+        statTabAlertsEl.textContent = t().tabAlerts(rec.tabSwitches);
     } else {
         statTabAlertsEl.style.display = "none";
     }
 
-    // 强弱 KSSR 标签统计
     const tagEntries = Object.entries(rec.tagScores || {})
         .filter(([, s]) => (Number(s.total) || 0) > 0)
         .map(([tag, s]) => ({
@@ -203,7 +353,7 @@ function renderOverview(rec) {
     }
 }
 
-// ================= 3. 绘制 KSSR 个人能力图（≥3 个标签用雷达图，1-2 个标签自动用柱状图更清晰） =================
+// ================= 3. 绘制 KSSR 个人能力图 =================
 function renderCompetencyChart(rec) {
     const entries = Object.entries(rec.tagScores || {})
         .filter(([, s]) => (Number(s.total) || 0) > 0)
@@ -221,8 +371,8 @@ function renderCompetencyChart(rec) {
     const values = entries.map((e) => e.pct);
     const useRadar = entries.length >= 3;
 
-    chartTitleEl.textContent = `${rec.subject} KSSR ${useRadar ? "Competency Radar" : "Topic Mastery"}`;
-    chartSubtitleEl.textContent = `${entries.length} KSSR topic(s) assessed`;
+    chartTitleEl.textContent = t().radarTitle(rec.subject, useRadar);
+    chartSubtitleEl.textContent = t().radarSub(entries.length);
 
     reportChartInstance = new Chart(reportChartCanvasEl.getContext("2d"), {
         type: useRadar ? "radar" : "bar",
@@ -271,7 +421,7 @@ function renderCompetencyChart(rec) {
     });
 }
 
-// ================= 4. 逐题复盘列表 & 错题 AI Remedial =================
+// ================= 4. 逐题复盘列表 & 多语言 AI Remedial =================
 filterMistakesBtn.addEventListener("click", () => {
     currentFilter = "mistakes";
     filterMistakesBtn.classList.add("active");
@@ -289,7 +439,7 @@ filterAllBtn.addEventListener("click", () => {
 function renderReviewList() {
     const log = currentReport?.reviewLog || [];
     if (log.length === 0) {
-        reviewListEl.innerHTML = '<div class="empty-state">No question details were recorded for this submission.</div>';
+        reviewListEl.innerHTML = `<div class="empty-state">${escapeHtml(t().noDetails)}</div>`;
         return;
     }
 
@@ -299,27 +449,27 @@ function renderReviewList() {
         : itemsWithIdx;
 
     if (visible.length === 0) {
-        reviewListEl.innerHTML = '<div class="empty-state" style="color:#16a34a; font-style:normal; font-weight:600;">🎉 Amazing job! You made 0 mistakes on this assessment. Click "All Questions" to review every answer.</div>';
+        reviewListEl.innerHTML = `<div class="empty-state" style="color:#16a34a; font-style:normal; font-weight:600;">${escapeHtml(t().zeroMistakes)}</div>`;
         return;
     }
 
     reviewListEl.innerHTML = visible
         .map(({ item, idx }) => {
             const isCorrect = Boolean(item.isCorrect);
-            const cachedRem = remedialCache.get(idx);
-
+            const cacheKey = `${idx}_${currentLang}`;
+            const cachedRem = remedialCache.get(cacheKey);
             const remedialHtml = cachedRem ? buildRemedialContentHtml(cachedRem) : "";
 
             return `
                 <div class="review-item ${isCorrect ? "correct" : "wrong"}">
                     <div class="item-top">
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <strong style="color:#1e1b4b;">Question ${idx + 1}</strong>
+                            <strong style="color:#1e1b4b;">${escapeHtml(t().qLabel(idx + 1))}</strong>
                             <span class="pill pill-tag">${escapeHtml(item.tag || "KSSR")}</span>
                             ${item.difficulty ? `<span class="pill" style="background:#fae8ff; color:#86198f;">${escapeHtml(item.difficulty)}</span>` : ""}
                         </div>
                         <span class="pill ${isCorrect ? "pill-ok" : "pill-err"}">
-                            ${isCorrect ? "✓ Correct" : "✕ Incorrect"}
+                            ${isCorrect ? t().badgeCorrect : t().badgeWrong}
                         </span>
                     </div>
 
@@ -327,22 +477,22 @@ function renderReviewList() {
 
                     <div class="ans-compare">
                         <div class="ans-box ${isCorrect ? "student-right" : "student-wrong"}">
-                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">Your Answer</div>
+                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">${escapeHtml(t().yourAns)}</div>
                             <div style="font-weight:700; margin-top:2px;">${escapeHtml(item.studentAnswer || "Unanswered")}</div>
                         </div>
                         <div class="ans-box correct-ref">
-                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">Correct Answer</div>
+                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">${escapeHtml(t().correctAns)}</div>
                             <div style="font-weight:700; margin-top:2px;">${escapeHtml(item.correctAnswer || "")}</div>
                         </div>
                     </div>
 
-                    ${item.explanation ? `<div class="base-exp">📘 <strong>Standard Solution:</strong> ${escapeHtml(item.explanation)}</div>` : ""}
+                    ${item.explanation ? `<div class="base-exp">📘 <strong>${escapeHtml(t().stdSol)}</strong> ${escapeHtml(item.explanation)}</div>` : ""}
 
                     ${
                         !isCorrect
                             ? `
                         <button type="button" class="ai-remedial-btn" data-remedial-idx="${idx}">
-                            🤖 AI Remedial: Why did I choose this wrong answer?
+                            ${cachedRem ? t().aiBtnToggle : t().aiBtn}
                         </button>
                         <div class="remedial-panel ${cachedRem ? "show" : ""}" id="remedial-panel-${idx}">
                             ${remedialHtml}
@@ -362,17 +512,17 @@ function buildRemedialContentHtml(rem) {
         .join("");
 
     return `
-        <div class="rem-title">🧠 Why You Likely Picked That Option (AI Misconception Analysis)</div>
+        <div class="rem-title">${escapeHtml(t().remReasonTitle)}</div>
         <div class="rem-text">${escapeHtml(rem.likelyReason)}</div>
 
-        <div class="rem-title">✅ How to Solve It Correctly</div>
+        <div class="rem-title">${escapeHtml(t().remFixTitle)}</div>
         <ol class="rem-steps">${stepsHtml}</ol>
 
-        <div class="rem-tip">💡 Quick Tip: ${escapeHtml(rem.quickTip)}</div>
+        <div class="rem-tip">${escapeHtml(t().remTipLabel)} ${escapeHtml(rem.quickTip)}</div>
     `;
 }
 
-// 点击错题旁的“🤖 AI Remedial”实时调用 Gemini 3.5 Flash-Lite 分析错因
+// 点击错题旁的 AI Remedial 按钮，按当前所选语言实时调用 Gemini 3.5 Flash-Lite
 reviewListEl.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-remedial-idx]");
     if (!btn) return;
@@ -382,17 +532,17 @@ reviewListEl.addEventListener("click", async (e) => {
     const item = currentReport?.reviewLog?.[idx];
     if (!item || !panel) return;
 
-    // 若已生成过，直接展开/收起
-    if (remedialCache.has(idx)) {
+    const cacheKey = `${idx}_${currentLang}`;
+    if (remedialCache.has(cacheKey)) {
         panel.classList.toggle("show");
         return;
     }
 
     const originalText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "⏳ AI Analyzing your mistake...";
+    btn.textContent = t().aiLoading;
     panel.classList.add("show");
-    panel.innerHTML = '<div style="font-size:0.86rem; color:#5b21b6; font-weight:600;">🔍 Analyzing why you chose "' + escapeHtml(item.studentAnswer) + '"...</div>';
+    panel.innerHTML = `<div style="font-size:0.86rem; color:#5b21b6; font-weight:600;">${escapeHtml(t().aiAnalyzingText(item.studentAnswer))}</div>`;
 
     try {
         const res = await fetch("../api/ai_remedial.php", {
@@ -405,13 +555,15 @@ reviewListEl.addEventListener("click", async (e) => {
                 options: item.options || [],
                 studentAnswer: item.studentAnswer || "Unanswered",
                 correctAnswer: item.correctAnswer || "",
-                explanation: item.explanation || ""
+                explanation: item.explanation || "",
+                language: currentLang
             })
         });
 
         const rawText = await res.text();
         let data;
         try {
+             
             data = JSON.parse(rawText);
         } catch {
             throw new Error(`Server returned non-JSON (HTTP ${res.status}): ${rawText.slice(0, 180)}`);
@@ -421,9 +573,9 @@ reviewListEl.addEventListener("click", async (e) => {
             throw new Error(data.error || `AI Remedial failed (HTTP ${res.status})`);
         }
 
-        remedialCache.set(idx, data.remedial);
+        remedialCache.set(cacheKey, data.remedial);
         panel.innerHTML = buildRemedialContentHtml(data.remedial);
-        btn.textContent = "✨ Hide / Show AI Remedial";
+        btn.textContent = t().aiBtnToggle;
     } catch (err) {
         console.error("AI Remedial Error:", err);
         panel.innerHTML = `<div style="color:#dc2626; font-size:0.85rem; font-weight:600;">❌ ${escapeHtml(err.message)}</div>`;

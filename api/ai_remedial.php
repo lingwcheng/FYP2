@@ -1,5 +1,5 @@
 <?php
-// api/ai_remedial.php —— 学生错题 AI Misconception Remedial（分析学生为何选了错误选项）
+// api/ai_remedial.php —— 学生错题 AI Misconception Remedial（支持 EN / 中文 / BM 多语言解析）
 header('Content-Type: application/json; charset=utf-8');
 set_time_limit(60);
 
@@ -37,6 +37,14 @@ $options       = is_array($input['options'] ?? null) ? $input['options'] : [];
 $studentAnswer = trim($input['studentAnswer'] ?? 'Unanswered');
 $correctAnswer = trim($input['correctAnswer'] ?? '');
 $explanation   = trim($input['explanation'] ?? '');
+$language      = strtolower(trim($input['language'] ?? 'en'));
+
+$langInstruction = 'Write all JSON values in clear, friendly English suitable for a 12-year-old.';
+if ($language === 'zh') {
+    $langInstruction = 'Write all JSON values in clear, warm Simplified Chinese (简体中文) suitable for a 12-year-old Malaysian primary school student. Keep numbers, units, and exact English option quotes intact when referencing them.';
+} elseif ($language === 'ms') {
+    $langInstruction = 'Write all JSON values in clear, warm Bahasa Melayu (Bahasa Malaysia) suitable for a 12-year-old Malaysian Tahun 6 student. Keep numbers, units, and exact English option quotes intact when referencing them.';
+}
 
 function callGeminiRemedial(string $url, array $payload, int $timeoutSec = 35): array {
     $ch = curl_init($url);
@@ -103,6 +111,9 @@ try {
 You are a warm, encouraging Malaysian KSSR Standard 6 {$subject} tutor.
 Analyze a student's mistake so they truly understand why they got it wrong.
 
+Language Requirement:
+{$langInstruction}
+
 Topic Tag: {$tag}
 Question: {$questionText}
 Options:
@@ -112,9 +123,9 @@ Correct Answer: {$correctAnswer}
 Reference Explanation: {$explanation}
 
 Task:
-1. "likelyReason": {$mistakeInstruction} (2-3 simple, friendly sentences in clear English suitable for a 12-year-old).
+1. "likelyReason": {$mistakeInstruction} (2-3 simple, friendly sentences).
 2. "stepByStepFix": Give a clear, easy-to-follow 2-3 step walkthrough to get "{$correctAnswer}".
-3. "quickTip": One short, memorable rule or trick so they won't fall for this trap again (max 20 words).
+3. "quickTip": One short, memorable rule or trick so they won't fall for this trap again (max 25 words).
 
 Return ONLY valid JSON:
 {"likelyReason":"","stepByStepFix":["Step 1...","Step 2..."],"quickTip":""}
@@ -178,6 +189,7 @@ PROMPT;
     echo json_encode([
         'success'  => true,
         'model'    => 'Gemini 3.5 Flash-Lite',
+        'language' => $language,
         'remedial' => [
             'likelyReason'  => trim((string)($parsed['likelyReason'] ?? 'You may have misread a key number or concept in the question.')),
             'stepByStepFix' => $steps,

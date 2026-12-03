@@ -5,164 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Teacher Dashboard - EduSphere</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/teacher.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-        body { background: linear-gradient(135deg, #fdf4ff 0%, #f3e8ff 100%); min-height: 100vh; display: flex; overflow-x: hidden; color: #1e293b; }
-
-        /* 侧边栏 */
-        .sidebar { width: 265px; min-height: 100vh; padding: 28px 18px; background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(20px); border-right: 1px solid rgba(255, 255, 255, 0.9); display: flex; flex-direction: column; z-index: 10; flex-shrink: 0; }
-        .logo { font-size: 1.5rem; font-weight: 700; margin-bottom: 32px; padding-left: 10px; color: #1e1b4b; cursor: pointer; }
-        .nav-menu { display: flex; flex-direction: column; gap: 8px; flex-grow: 1; }
-        .nav-item { padding: 12px 14px; border-radius: 12px; color: #64748b; font-weight: 500; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s; cursor: pointer; border: none; background: transparent; width: 100%; font-size: 0.9rem; text-align: left; }
-        .nav-item:hover, .nav-item.active { background: #fff; color: #9333ea; box-shadow: 0 5px 15px rgba(147, 51, 234, 0.08); font-weight: 600; }
-        .badge { background: #ef4444; color: white; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
-
-        .user-profile { margin-top: auto; padding: 14px; background: rgba(255,255,255,0.88); border-radius: 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-        .avatar { width: 40px; height: 40px; background: #fbcfe8; border-radius: 50%; font-size: 22px; text-align: center; line-height: 40px; flex-shrink: 0; }
-        .logout-btn { width: 100%; padding: 10px; border: 1px solid #fecdd3; background: #fff1f2; color: #e11d48; border-radius: 10px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 0.85rem; }
-        .logout-btn:hover { background: #ffe4e6; }
-
-        /* 主内容区 */
-        .main-content { flex-grow: 1; padding: 32px 38px; display: flex; flex-direction: column; gap: 20px; height: 100vh; overflow-y: auto; }
-        .header h1 { font-size: 1.9rem; color: #1e1b4b; font-weight: 700; }
-        .header p { color: #64748b; font-size: 0.92rem; margin-top: 4px; }
-
-        .view-section { display: none; }
-        .view-section.active { display: block; }
-
-        .grid-bank { display: grid; grid-template-columns: 1.48fr 1fr; gap: 24px; align-items: start; }
-        .grid-ai { display: grid; grid-template-columns: 0.95fr 1.45fr; gap: 24px; align-items: start; }
-        .grid-analytics { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; margin-bottom: 24px; }
-        .card { background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(20px); border: 1px solid white; border-radius: 22px; padding: 26px; box-shadow: 0 15px 35px rgba(0,0,0,0.04); }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
-        .card-title { font-size: 1.18rem; font-weight: 700; color: #1e1b4b; }
-
-        /* 表单元素 */
-        .form-group { margin-bottom: 16px; }
-        .form-label { display: block; font-weight: 600; color: #1e1b4b; margin-bottom: 6px; font-size: 0.88rem; }
-        .form-control { width: 100%; padding: 10px 13px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.9rem; outline: none; background: #f8fafc; transition: border-color 0.2s; }
-        .form-control:focus { border-color: #9333ea; background: white; }
-        textarea.form-control { resize: vertical; min-height: 78px; }
-        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-
-        /* 多选标签 Chips */
-        .tag-selector { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; max-height: 185px; overflow-y: auto; }
-        .tag-chip { padding: 5px 11px; border-radius: 20px; font-size: 0.78rem; font-weight: 500; background: white; border: 1px solid #cbd5e1; color: #475569; cursor: pointer; transition: all 0.18s; user-select: none; }
-        .tag-chip:hover { border-color: #9333ea; color: #9333ea; }
-        .tag-chip.selected { background: #9333ea; color: white; border-color: #9333ea; font-weight: 600; }
-
-        /* 按钮体系 */
-        .submit-btn { background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%); color: white; border: none; padding: 13px 16px; width: 100%; border-radius: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: 0.2s; box-shadow: 0 8px 20px rgba(147, 51, 234, 0.26); }
-        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(147, 51, 234, 0.35); }
-        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-
-        .btn-green { background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); box-shadow: 0 8px 20px rgba(22, 163, 74, 0.25); }
-        .btn-outline { background: white; color: #7e22ce; border: 1px solid #d8b4fe; padding: 8px 13px; border-radius: 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
-        .btn-outline:hover { background: #faf5ff; }
-        .btn-sm { padding: 5px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 600; cursor: pointer; border: none; }
-        .btn-add-q { background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; }
-        .btn-add-q.in-cart { background: #16a34a; color: white; border-color: #16a34a; }
-        .btn-edit { background: #e0f2fe; color: #0369a1; }
-        .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-
-        /* 配额管理条 & 三源混合配比抽卷条 */
-        .quota-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.8rem; color: #475569; }
-        .quota-controls { display: flex; align-items: center; gap: 6px; }
-        .quota-input { width: 78px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.82rem; font-weight: 600; text-align: center; background: white; }
-
-        .autopick-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
-        .autopick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
-        .autopick-field { background: white; border: 1px solid #e9d5ff; border-radius: 10px; padding: 6px 8px; text-align: center; }
-        .autopick-field label { display: block; font-size: 0.71rem; font-weight: 600; color: #64748b; margin-bottom: 4px; }
-        .autopick-field input { width: 100%; padding: 5px; border: 1px solid #c4b5fd; border-radius: 7px; font-weight: 700; text-align: center; font-size: 0.86rem; color: #4c1d95; outline: none; }
-        .cart-mix-summary { font-size: 0.76rem; color: #5b21b6; background: #faf5ff; border: 1px dashed #d8b4fe; border-radius: 10px; padding: 7px 11px; margin-bottom: 10px; font-weight: 600; }
-
-        /* 筛选栏与列表 */
-        .filter-grid { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px; margin-bottom: 12px; }
-        .bank-list { display: flex; flex-direction: column; gap: 14px; max-height: 580px; overflow-y: auto; padding-right: 6px; }
-        .q-item { background: white; padding: 18px; border-radius: 15px; border-left: 4px solid #9333ea; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
-        .q-item.pending-card { border-left: 4px solid #f59e0b; }
-        .q-item.selected-card { background: #faf5ff; border: 1px solid #d8b4fe; border-left: 4px solid #16a34a; }
-
-        .q-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-        .q-tag { font-size: 0.71rem; padding: 3px 9px; border-radius: 99px; font-weight: 600; background: #f1f5f9; color: #475569; }
-        .tag-sub { background: #e0e7ff; color: #4338ca; }
-        .tag-std { background: #fef08a; color: #854d0e; }
-        .tag-diff { background: #fae8ff; color: #86198f; }
-        .tag-ai { background: #dcfce7; color: #166534; }
-        .tag-custom { background: #cffafe; color: #0e7490; }
-        .tag-system { background: #ede9fe; color: #5b21b6; }
-        .tag-locked { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
-
-        .q-text { font-weight: 600; color: #1e1b4b; margin-bottom: 9px; font-size: 0.93rem; line-height: 1.5; }
-        .q-options { list-style: none; margin-bottom: 8px; font-size: 0.83rem; color: #475569; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        .q-options li.correct-opt { color: #15803d; font-weight: 600; background: #f0fdf4; padding: 3px 8px; border-radius: 6px; }
-        .q-explanation { font-size: 0.8rem; color: #64748b; background: #f8fafc; padding: 7px 10px; border-radius: 8px; }
-
-        /* 双 AI 审核框与编辑区 */
-        .ai-report-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 13px; margin: 10px 0; font-size: 0.82rem; color: #92400e; }
-        .edit-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; margin-top: 12px; display: none; }
-        .edit-box.open { display: block; }
-
-        /* 右侧试卷篮与已发布 PIN 列表 */
-        .cart-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; margin-bottom: 14px; }
-        .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #f8fafc; padding: 9px 12px; border-radius: 10px; font-size: 0.82rem; border: 1px solid #e2e8f0; }
-        .pin-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #f5f3ff; border: 1px solid #ddd6fe; padding: 12px 14px; border-radius: 12px; margin-bottom: 8px; }
-        .pin-code-pill { font-family: monospace; font-size: 1.05rem; font-weight: 700; color: #6d28d9; background: white; padding: 4px 10px; border-radius: 8px; border: 1px dashed #a78bfa; letter-spacing: 2px; }
-
-        /* 视图 4：班级诊断分析样式 */
-        .analytics-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-        .kpi-card { background: rgba(255, 255, 255, 0.9); border: 1px solid white; border-radius: 18px; padding: 18px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.03); }
-        .kpi-label { font-size: 0.78rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-        .kpi-value { font-size: 1.55rem; font-weight: 700; color: #1e1b4b; margin-top: 6px; word-break: break-word; }
-        .kpi-sub { font-size: 0.76rem; color: #64748b; margin-top: 3px; }
-
-        /* 雷达图模式切换 */
-        .mode-toggle { display: inline-flex; background: #f1f5f9; border-radius: 10px; padding: 3px; gap: 3px; }
-        .mode-btn { border: none; background: transparent; color: #64748b; padding: 5px 11px; border-radius: 8px; font-size: 0.76rem; font-weight: 600; cursor: pointer; transition: 0.18s; }
-        .mode-btn.active { background: white; color: #7e22ce; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-
-        .radar-wrapper { position: relative; height: 370px; display: flex; align-items: center; justify-content: center; }
-        .mastery-list { display: flex; flex-direction: column; gap: 10px; max-height: 370px; overflow-y: auto; padding-right: 4px; }
-        .mastery-row { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; }
-        .mastery-row.weak-row { background: #fef2f2; border-color: #fecaca; }
-        .mastery-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.83rem; font-weight: 600; }
-        .bar-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
-        .bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
-
-        .data-table-wrap { overflow-x: auto; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-        .data-table th { text-align: left; padding: 11px 12px; background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 2px solid #e2e8f0; }
-        .data-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
-        .data-table tbody tr.clickable-row { cursor: pointer; transition: background 0.15s; }
-        .data-table tbody tr.clickable-row:hover td { background: #faf5ff; }
-        .pbd-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 0.74rem; font-weight: 700; }
-        .pbd-graded { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-        .pbd-pending { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
-        .pbd-low { background: #fee2e2; color: #b91c1c; }
-
-        /* 个人学生诊断与 PBD 评分弹窗 */
-        .eval-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; margin-top: 14px; }
-        .tp-selector-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0 12px; }
-        .tp-btn { padding: 10px 6px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #475569; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.15s; text-align: center; }
-        .tp-btn:hover { border-color: #9333ea; color: #7e22ce; background: #faf5ff; }
-        .tp-btn.selected { background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%); color: white; border-color: #7e22ce; box-shadow: 0 5px 14px rgba(147, 51, 234, 0.3); }
-        .eval-tag-scroll { max-height: 215px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; margin-bottom: 14px; }
-
-        .empty-bank { text-align: center; color: #94a3b8; padding: 32px 16px; font-style: italic; font-size: 0.88rem; }
-
-        /* 通用弹窗 */
-        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
-        .modal-overlay.show { display: flex; }
-        .modal-box { background: white; padding: 28px; border-radius: 24px; max-width: 460px; width: 100%; text-align: center; box-shadow: 0 25px 60px rgba(0,0,0,0.2); max-height: 92vh; overflow-y: auto; }
-        .modal-box.wide { max-width: 620px; text-align: left; }
-        .modal-box.xl { max-width: 960px; text-align: left; }
-        .big-pin { font-family: monospace; font-size: 2.5rem; font-weight: 800; letter-spacing: 8px; color: #7e22ce; background: #faf5ff; border: 2px dashed #c084fc; border-radius: 16px; padding: 16px; margin: 18px 0; }
-        .progress-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 10px 0; display: none; }
-        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #9333ea, #16a34a); transition: width 0.2s; }
-    </style>
 </head>
 <body>
     <!-- ==================== 左侧导航栏 ==================== -->
@@ -211,25 +55,32 @@
                             <span class="card-title">☁️ Cloud Question Bank</span>
                             <span style="background:#f3e8ff; color:#9333ea; padding:4px 11px; border-radius:20px; font-size:0.78rem; font-weight:600;" id="bank-count">0 Qs</span>
                         </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    </div>
+
+                    <!-- 低频维护工具默认折叠，保持界面清爽 -->
+                    <details class="tools-drawer">
+                        <summary>
+                            <span>⚙️ Bank Maintenance & Import Tools (Bulk Import, Dedupe, FIFO Limit)</span>
+                            <span style="font-size:0.74rem; color:#94a3b8;">Click to expand ▾</span>
+                        </summary>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
                             <button type="button" id="open-import-btn" class="btn-outline">📥 Bulk Import (JSON/CSV)</button>
                             <button type="button" id="dedupe-bank-btn" class="btn-outline" style="color:#dc2626; border-color:#fecaca;">🧹 Remove Duplicates</button>
                             <button type="button" id="seed-sample-btn" class="btn-outline">⚡ Load 8 Sample Qs</button>
                         </div>
-                    </div>
-
-                    <div class="quota-bar">
-                        <div>
-                            <strong>♻️ Protected FIFO Limit:</strong>
-                            Max <strong id="quota-display-val">2000</strong> Qs / tag
-                            <span style="color:#64748b;">(Auto-prunes oldest idle Dual-AI Qs; protects System & Custom)</span>
+                        <div class="quota-bar">
+                            <div>
+                                <strong>♻️ Protected FIFO Limit:</strong>
+                                Max <strong id="quota-display-val">2000</strong> Qs / tag
+                                <span style="color:#64748b;">(Auto-prunes oldest idle Dual-AI Qs; protects System & Custom)</span>
+                            </div>
+                            <div class="quota-controls">
+                                <input type="number" id="quota-limit-input" class="quota-input" min="1" max="10000" value="2000" title="Set per-tag limit">
+                                <button type="button" id="save-quota-btn" class="btn-sm btn-outline">Save</button>
+                                <button type="button" id="run-fifo-now-btn" class="btn-sm btn-add-q" title="Run FIFO cleanup check right now">🧹 Check</button>
+                            </div>
                         </div>
-                        <div class="quota-controls">
-                            <input type="number" id="quota-limit-input" class="quota-input" min="1" max="10000" value="2000" title="Set per-tag limit">
-                            <button type="button" id="save-quota-btn" class="btn-sm btn-outline">Save</button>
-                            <button type="button" id="run-fifo-now-btn" class="btn-sm btn-add-q" title="Run FIFO cleanup check right now">🧹 Check</button>
-                        </div>
-                    </div>
+                    </details>
 
                     <div class="filter-grid">
                         <select id="filter-subject" class="form-control">
@@ -266,7 +117,7 @@
                         <!-- 方式 B：多选标签 + 三源配比随机抽题 -->
                         <div class="autopick-box">
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                                <span style="font-size:0.82rem; font-weight:700; color:#5b21b6;">🎲 Hybrid Auto-Pick (Mix by Source)</span>
+                                <span style="font-size:0.82rem; font-weight:700; color:#5b21b6;"><span class="step-badge">Step 1</span>🎲 Hybrid Auto-Pick</span>
                                 <span id="autopick-avail-hint" style="font-size:0.72rem; color:#64748b;">Avail: 0 Sys | 0 Custom | 0 AI</span>
                             </div>
                             <div style="font-size:0.74rem; color:#64748b; margin-bottom:5px; font-weight:500;">
@@ -293,7 +144,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Assessment Title</label>
+                            <label class="form-label"><span class="step-badge">Step 2</span>Assessment Title & Rules</label>
                             <input type="text" id="test-title-input" class="form-control" placeholder="e.g. Standard 6 Math Midterm Paper (40 Qs)">
                         </div>
 
@@ -419,7 +270,6 @@
                                 🔒 Strict Exam (3-Strike Auto-Submit)
                             </label>
                         </div>
-                        <!-- 方式 A：批准并直接加入混合试卷篮 / 或立即独立发 PIN / 或仅入库 -->
                         <div class="row-2" style="margin-bottom: 10px;">
                             <button type="button" id="approve-add-cart-btn" class="submit-btn">
                                 ➕ Approve & Add to Test Paper
@@ -555,7 +405,7 @@
                 </div>
             </div>
 
-            <!-- 中间：左侧全班平均雷达图（支持 Weakest 5 / All 切换）+ 右侧全部标签详细掌握率 -->
+            <!-- 中间：左侧全班平均雷达图 + 右侧全部标签详细掌握率 -->
             <div class="grid-analytics">
                 <div class="card">
                     <div class="card-header">
@@ -587,7 +437,7 @@
                 </div>
             </div>
 
-            <!-- 底部：学生成绩明细表（点击任意行弹出个人雷达图与 PBD 评定窗） -->
+            <!-- 底部：学生成绩明细表 -->
             <div class="card">
                 <div class="card-header">
                     <div>
@@ -633,7 +483,6 @@
             </div>
 
             <div class="eval-grid">
-                <!-- 左侧：该学生个人雷达图（叠加全班平均虚线） -->
                 <div style="background:#faf5ff; border:1px solid #e9d5ff; border-radius:18px; padding:18px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <strong style="color:#1e1b4b; font-size:0.95rem;">🕸️ Individual Diagnostic Radar</strong>
@@ -644,7 +493,6 @@
                     </div>
                 </div>
 
-                <!-- 右侧：各标签精确得分 + 老师亲手评定 TP 1–TP 6 -->
                 <div>
                     <div style="font-weight:700; color:#1e1b4b; font-size:0.95rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Tag</div>
                     <div class="eval-tag-scroll" id="eval-tag-list"></div>
