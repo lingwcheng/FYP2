@@ -4,503 +4,501 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Teacher Dashboard - EduSphere</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/teacher.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <!-- ==================== 左侧导航栏 ==================== -->
-    <div class="sidebar">
-        <div class="logo" onclick="window.location.href='index.html'">🛡️ EduSphere</div>
-        <div class="nav-menu">
+    <!-- ==================== 方案 1：深色高级侧边栏 ==================== -->
+    <aside class="sidebar">
+        <div class="logo" onclick="window.location.href='index.html'">
+            <span class="logo-orb">🛡️</span>
+            <span>EduSphere</span>
+        </div>
+
+        <div class="nav-section-label">Teaching Workspace</div>
+        <nav class="nav-menu">
             <button class="nav-item active" data-view="view-bank">
-                <span>📚 Question Bank & Build Test</span>
+                <span class="nav-text"><span class="nav-icon">📚</span> Question Bank & Build</span>
             </button>
             <button class="nav-item" data-view="view-ai-gen">
-                <span>🤖 Dual-AI Test Generator</span>
+                <span class="nav-text"><span class="nav-icon">✨</span> Dual-AI Generator</span>
                 <span class="badge" id="pending-badge" style="display:none;">0</span>
             </button>
             <button class="nav-item" data-view="view-custom">
-                <span>➕ Custom Question</span>
+                <span class="nav-text"><span class="nav-icon">✏️</span> Custom Question</span>
             </button>
             <button class="nav-item" data-view="view-analytics">
-                <span>📊 Class Analytics</span>
+                <span class="nav-text"><span class="nav-icon">📊</span> Class Analytics</span>
             </button>
-        </div>
+        </nav>
 
-        <div class="user-profile">
-            <div class="avatar">👩‍🏫</div>
-            <div>
-                <div id="teacher-name" style="font-weight:600; font-size:0.88rem;">Loading...</div>
-                <div style="font-size:0.75rem; color:#64748b;">Standard 6 STEM</div>
+        <div class="sidebar-footer">
+            <div class="user-profile">
+                <div class="avatar">👩‍🏫</div>
+                <div style="min-width:0;">
+                    <div id="teacher-name" class="teacher-name-text">Loading...</div>
+                    <div class="teacher-role-text">Standard 6 STEM</div>
+                </div>
             </div>
+            <button type="button" id="open-settings-btn" class="settings-btn">⚙️ Settings</button>
+            <button id="logout-btn" class="logout-btn">Sign Out</button>
         </div>
-        <button id="logout-btn" class="logout-btn">🚪 Sign Out</button>
-    </div>
+    </aside>
 
     <!-- ==================== 主内容区 ==================== -->
-    <div class="main-content">
+    <main class="main-content">
+        <!-- 顶部极细流动极光饰条 -->
+        <div class="top-aurora-bar"></div>
 
-        <!-- 视图 1：从题库选题出卷 + 配额管理 + 批量导入 + 混合组卷 PIN -->
+        <!-- 顶部 3 步流程引导条（点击可直达对应步骤，也可一键收起） -->
+        <div class="workflow-bar" id="workflow-guide-bar">
+            <div class="workflow-label">
+                <span class="pulse-dot"></span>
+                <span>Quick Guide</span>
+            </div>
+            <div class="workflow-steps">
+                <button type="button" class="wf-step active" data-wf-step="1" data-wf-target="view-bank">
+                    <span class="wf-num">1</span> Build or AI Generate Test
+                </button>
+                <span class="wf-arrow">→</span>
+                <button type="button" class="wf-step" data-wf-step="2" data-wf-target="pins">
+                    <span class="wf-num">2</span> Share 6-Digit PIN
+                </button>
+                <span class="wf-arrow">→</span>
+                <button type="button" class="wf-step" data-wf-step="3" data-wf-target="view-analytics">
+                    <span class="wf-num">3</span> Diagnose & PBD Grade
+                </button>
+            </div>
+            <button type="button" class="wf-dismiss" id="hide-workflow-btn" title="Hide guide">✕</button>
+        </div>
+
+        <!-- ==================== 视图 1：宽屏题库 + 顶部双标签 + 滑出试卷抽屉 ==================== -->
         <div id="view-bank" class="view-section active">
-            <div class="header" style="margin-bottom: 20px;">
-                <h1>Question Bank & Assessment Builder</h1>
-                <p>Filter KSSR Standard 6 questions by tags, mix System Bank, Custom, and Dual-AI questions, and generate a PIN for students.</p>
+            <div class="page-head bank-page-head">
+                <div>
+                    <div class="breadcrumb">Workspace / Question Bank</div>
+                    <h1>Question Bank & Assessment Builder</h1>
+                    <p>Filter KSSR Standard 6 questions by topic, mix resources, and open Test Paper anytime to publish a PIN.</p>
+                </div>
+                <div class="bank-top-actions">
+                    <button type="button" id="open-autopick-btn" class="btn-outline btn-autopick-trigger">
+                        🎲 Auto-Pick
+                    </button>
+                    <button type="button" id="open-paper-drawer-btn" class="btn-paper-cart">
+                        <span>📝 Test Paper</span>
+                        <span class="cart-badge-num" id="drawer-cart-badge">0</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="grid-bank">
-                <div class="card">
-                    <div class="card-header">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <span class="card-title">☁️ Cloud Question Bank</span>
-                            <span style="background:#f3e8ff; color:#9333ea; padding:4px 11px; border-radius:20px; font-size:0.78rem; font-weight:600;" id="bank-count">0 Qs</span>
-                        </div>
-                    </div>
-
-                    <!-- 低频维护工具默认折叠，保持界面清爽 -->
-                    <details class="tools-drawer">
-                        <summary>
-                            <span>⚙️ Bank Maintenance & Import Tools (Bulk Import, Dedupe, FIFO Limit)</span>
-                            <span style="font-size:0.74rem; color:#94a3b8;">Click to expand ▾</span>
-                        </summary>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                            <button type="button" id="open-import-btn" class="btn-outline">📥 Bulk Import (JSON/CSV)</button>
-                            <button type="button" id="dedupe-bank-btn" class="btn-outline" style="color:#dc2626; border-color:#fecaca;">🧹 Remove Duplicates</button>
-                            <button type="button" id="seed-sample-btn" class="btn-outline">⚡ Load 8 Sample Qs</button>
-                        </div>
-                        <div class="quota-bar">
-                            <div>
-                                <strong>♻️ Protected FIFO Limit:</strong>
-                                Max <strong id="quota-display-val">2000</strong> Qs / tag
-                                <span style="color:#64748b;">(Auto-prunes oldest idle Dual-AI Qs; protects System & Custom)</span>
-                            </div>
-                            <div class="quota-controls">
-                                <input type="number" id="quota-limit-input" class="quota-input" min="1" max="10000" value="2000" title="Set per-tag limit">
-                                <button type="button" id="save-quota-btn" class="btn-sm btn-outline">Save</button>
-                                <button type="button" id="run-fifo-now-btn" class="btn-sm btn-add-q" title="Run FIFO cleanup check right now">🧹 Check</button>
-                            </div>
-                        </div>
-                    </details>
-
-                    <div class="filter-grid">
-                        <select id="filter-subject" class="form-control">
-                            <option value="Mathematics" selected>Mathematics</option>
-                            <option value="Science">Science</option>
-                        </select>
-                        <select id="filter-tag" class="form-control">
-                            <option value="ALL">All KSSR Tags</option>
-                        </select>
-                        <select id="filter-source" class="form-control">
-                            <option value="ALL">All Sources</option>
-                            <option value="System Bank">System Bank</option>
-                            <option value="Teacher Custom">Teacher Custom</option>
-                            <option value="Dual-AI">Dual-AI Verified</option>
-                        </select>
-                    </div>
-                    <input type="text" id="filter-search" class="form-control" style="margin-bottom: 14px;" placeholder="🔍 Search keywords in questions...">
-
-                    <div class="bank-list" id="bank-list">
-                        <div class="empty-bank">Loading cloud question bank...</div>
-                    </div>
+            <!-- 顶部双标签 + 维护工具菜单 -->
+            <div class="bank-tabs-row">
+                <div class="bank-tabs" id="bank-tabs-bar" role="tablist">
+                    <button type="button" class="bank-tab active" data-bank-tab="list">
+                        <span>☁️ Cloud Question Bank</span>
+                        <span class="tab-count-pill" id="bank-count">0 Qs</span>
+                    </button>
+                    <button type="button" class="bank-tab" data-bank-tab="pins">
+                        <span>🔑 Published PINs</span>
+                        <span class="tab-count-pill" id="published-pins-count">0</span>
+                    </button>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:20px;">
-                    <div class="card">
-                        <div class="card-header">
-                            <span class="card-title">📝 Selected Test Paper</span>
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="background:#dcfce7; color:#15803d; padding:4px 11px; border-radius:20px; font-size:0.78rem; font-weight:700;" id="cart-count">0 Selected</span>
-                                <button type="button" id="clear-cart-btn" class="btn-sm btn-danger" style="display:none;">Clear</button>
-                            </div>
+                <details class="tools-dropdown bank-tools-dropdown" id="bank-tools-dropdown">
+                    <summary class="btn-outline">⚙️ Tools ▾</summary>
+                    <div class="dropdown-menu bank-tools-menu">
+                        <div class="tools-menu-label">Bank Maintenance</div>
+                        <button type="button" id="open-import-btn" class="dropdown-item">📥 Bulk Import (JSON/CSV)</button>
+                        <button type="button" id="seed-sample-btn" class="dropdown-item">⚡ Load 8 Sample Qs</button>
+                        <button type="button" id="dedupe-bank-btn" class="dropdown-item dropdown-item-danger">🧹 Remove Duplicates</button>
+                        <div class="tools-menu-divider"></div>
+                        <div class="tools-menu-label">♻️ Protected FIFO Limit (Max <strong id="quota-display-val">2000</strong>/tag)</div>
+                        <div class="quota-controls" style="padding: 4px 6px 2px;">
+                            <input type="number" id="quota-limit-input" class="quota-input" min="1" max="10000" value="2000" title="Set per-tag limit">
+                            <button type="button" id="save-quota-btn" class="btn-sm btn-outline">Save</button>
+                            <button type="button" id="run-fifo-now-btn" class="btn-sm btn-add-q" title="Run FIFO cleanup check right now">🧹 Check</button>
                         </div>
-
-                        <!-- 方式 B：多选标签 + 三源配比随机抽题 -->
-                        <div class="autopick-box">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                                <span style="font-size:0.82rem; font-weight:700; color:#5b21b6;"><span class="step-badge">Step 1</span>🎲 Hybrid Auto-Pick</span>
-                                <span id="autopick-avail-hint" style="font-size:0.72rem; color:#64748b;">Avail: 0 Sys | 0 Custom | 0 AI</span>
-                            </div>
-                            <div style="font-size:0.74rem; color:#64748b; margin-bottom:5px; font-weight:500;">
-                                Target KSSR Tags (Multi-Select; leave empty for all tags):
-                            </div>
-                            <div id="autopick-tag-chips" class="tag-selector" style="max-height:115px; margin-bottom:8px; background:white;"></div>
-                            <div class="autopick-grid">
-                                <div class="autopick-field">
-                                    <label for="autopick-sys">🏛️ System</label>
-                                    <input type="number" id="autopick-sys" min="0" max="100" value="4">
-                                </div>
-                                <div class="autopick-field">
-                                    <label for="autopick-custom">👩‍🏫 Custom</label>
-                                    <input type="number" id="autopick-custom" min="0" max="100" value="2">
-                                </div>
-                                <div class="autopick-field">
-                                    <label for="autopick-ai">🤖 Dual-AI</label>
-                                    <input type="number" id="autopick-ai" min="0" max="100" value="4">
-                                </div>
-                            </div>
-                            <button type="button" id="autopick-btn" class="btn-sm btn-add-q in-cart" style="width:100%; padding:8px 12px; font-size:0.82rem;">
-                                🎲 Auto-Pick Hybrid Mix into Test Paper
-                            </button>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label"><span class="step-badge">Step 2</span>Assessment Title & Rules</label>
-                            <input type="text" id="test-title-input" class="form-control" placeholder="e.g. Standard 6 Math Midterm Paper (40 Qs)">
-                        </div>
-
-                        <div class="row-2" style="margin-bottom: 14px; align-items: end;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label" for="bank-time-limit">⏱️ Time Limit (Mins)</label>
-                                <input type="number" id="bank-time-limit" class="form-control" min="0" max="180" placeholder="0 = Untimed">
-                            </div>
-                            <label style="display:flex; align-items:center; gap:8px; background:#fff1f2; border:1px solid #fecdd3; padding:10px 12px; border-radius:10px; cursor:pointer; font-size:0.78rem; font-weight:600; color:#be123c;">
-                                <input type="checkbox" id="bank-anti-cheat" style="width:16px; height:16px; accent-color:#e11d48; cursor:pointer;">
-                                🔒 Strict Exam (3-Strike Auto-Submit)
-                            </label>
-                        </div>
-
-                        <div id="cart-mix-summary" class="cart-mix-summary" style="display:none;"></div>
-
-                        <div class="cart-list" id="cart-list">
-                            <div class="empty-bank" style="padding:18px;">Click "+ Add to Test", use Hybrid Auto-Pick above, or send questions from Dual-AI Generator.</div>
-                        </div>
-
-                        <button type="button" id="generate-bank-test-btn" class="submit-btn btn-green">
-                            🚀 Generate Test & Get Student PIN
-                        </button>
                     </div>
+                </details>
+            </div>
 
-                    <div class="card">
-                        <div class="card-header">
-                            <span class="card-title">🔑 Published Tests & PINs</span>
+            <!-- Tab 1：100% 宽屏题库列表 -->
+            <div class="bank-tab-pane active" id="bank-pane-list">
+                <div class="bank-filter-toolbar anim-card">
+                    <select id="filter-subject" class="form-control bank-sel-sm">
+                        <option value="Mathematics" selected>Mathematics</option>
+                        <option value="Science">Science</option>
+                    </select>
+                    <select id="filter-tag" class="form-control bank-sel-md">
+                        <option value="ALL">All KSSR Tags</option>
+                    </select>
+                    <select id="filter-source" class="form-control bank-sel-sm">
+                        <option value="ALL">All Sources</option>
+                        <option value="System Bank">System Bank</option>
+                        <option value="Teacher Custom">Teacher Custom</option>
+                        <option value="Dual-AI">Dual-AI Verified</option>
+                    </select>
+                    <input type="text" id="filter-search" class="form-control bank-search-input" placeholder="🔍 Search keywords in questions...">
+                </div>
+
+                <div class="bank-list full-width-bank" id="bank-list">
+                    <div class="empty-bank">Loading cloud question bank...</div>
+                </div>
+            </div>
+
+            <!-- Tab 2：已发布试卷与 PIN 卡片网格 -->
+            <div class="bank-tab-pane" id="bank-pane-pins">
+                <div class="card anim-card" id="published-pins-card">
+                    <div class="card-header">
+                        <div>
+                            <span class="card-title">🔑 Published Assessments & Student PINs</span>
+                            <div class="card-subtitle">Share any 6-digit PIN below with your Standard 6 students to begin testing.</div>
                         </div>
-                        <div id="published-tests-list" style="max-height: 240px; overflow-y: auto;">
-                            <div class="empty-bank" style="padding:18px;">No tests published yet.</div>
-                        </div>
+                    </div>
+                    <div id="published-tests-list" class="pins-grid">
+                        <div class="empty-bank" style="padding:20px;">No tests published yet.</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 视图 2：双 AI 多标签出题 + 审核/编辑 + 加入试卷篮或直接发 PIN -->
+        <!-- ==================== 视图 2：100% 宽屏 AI 审核队列 + 弹窗生成/发布 ==================== -->
         <div id="view-ai-gen" class="view-section">
-            <div class="header" style="margin-bottom: 20px;">
-                <h1>🤖 Dual-AI Test Generator & Teacher Review</h1>
-                <p><strong>Human-in-the-Loop:</strong> Gemini 3.5 Flash-Lite drafts → GPT-OSS 120B (Groq) cross-verifies → Teacher selects, edits, mixes into a test paper, or generates a live Test PIN.</p>
+            <div class="page-head bank-page-head">
+                <div>
+                    <div class="breadcrumb">Workspace / Dual-AI Generator</div>
+                    <h1>Dual-AI Test Generator & Teacher Review</h1>
+                    <p><strong>Human-in-the-Loop:</strong> Gemini 3.5 Flash-Lite drafts → GPT-OSS 120B (Groq) cross-verifies → Review full-width below.</p>
+                </div>
+                <div class="bank-top-actions">
+                    <button type="button" id="open-ai-config-btn" class="btn-outline btn-autopick-trigger">
+                        ✨ New AI Generation
+                    </button>
+                    <button type="button" id="open-ai-publish-btn" class="btn-paper-cart">
+                        <span>🚀 Publish / Save Checked</span>
+                        <span class="cart-badge-num" id="ai-selected-badge">0</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="grid-ai">
-                <div class="card">
-                    <div class="card-header">
-                        <span class="card-title">⚙️ Configure AI Generation</span>
+            <div class="card anim-card">
+                <div class="card-header">
+                    <div class="header-title-group">
+                        <span class="card-title">🧐 Pending AI Review Queue</span>
+                        <span class="pill-amber" id="pending-count">0 Pending</span>
                     </div>
-                    <form id="ai-gen-form">
+                    <span class="card-subtitle">Check the questions you want to keep, edit inline if needed, then click "Publish / Save Checked" above.</span>
+                </div>
+
+                <div class="bank-list full-width-bank" id="review-list">
+                    <div class="empty-bank">No pending AI drafts. Click "✨ New AI Generation" at the top right to start!</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 视图 3：左编辑 + 右实时预览工作台 ==================== -->
+        <div id="view-custom" class="view-section">
+            <div class="page-head">
+                <div>
+                    <div class="breadcrumb">Workspace / Custom Question</div>
+                    <h1>Create Teacher Custom Question</h1>
+                    <p>Write your own KSSR question on the left and preview how it appears to Standard 6 students in real time on the right.</p>
+                </div>
+            </div>
+
+            <div class="custom-studio-grid">
+                <!-- 左栏：题目编辑表单 -->
+                <div class="card anim-card">
+                    <form id="create-q-form">
                         <div class="row-2">
                             <div class="form-group">
                                 <label class="form-label">Subject</label>
-                                <select id="ai-subject" class="form-control">
+                                <select id="q-subject" class="form-control" required>
                                     <option value="Mathematics">Mathematics</option>
                                     <option value="Science">Science</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Grade Level</label>
-                                <select id="ai-grade" class="form-control">
-                                    <option value="Standard 6" selected>Standard 6 (KSSR)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Select Target Tags (Multi-Select Enabled)</label>
-                            <div id="ai-tag-chips" class="tag-selector"></div>
-                        </div>
-
-                        <div class="row-2">
-                            <div class="form-group">
-                                <label class="form-label">Number of Questions</label>
-                                <input type="number" id="ai-count" class="form-control" min="1" max="40" value="10" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Difficulty</label>
-                                <select id="ai-difficulty" class="form-control">
-                                    <option value="Mixed" selected>Mixed (Easy to KBAT)</option>
+                                <label class="form-label">Difficulty / Type Tag</label>
+                                <select id="q-difficulty" class="form-control" required>
                                     <option value="Easy">Easy</option>
-                                    <option value="Medium">Medium</option>
+                                    <option value="Medium" selected>Medium</option>
                                     <option value="Hard">Hard</option>
                                     <option value="KBAT">KBAT</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="ai-report-box" style="background:#f5f3ff; border-color:#ddd6fe; color:#5b21b6;">
-                            <strong>Dual-AI Pipeline + Auto FIFO Retention:</strong><br>
-                            1. <strong>Gemini 3.5 Flash-Lite</strong> drafts KSSR questions for your chosen tags.<br>
-                            2. <strong>GPT-OSS 120B (Groq)</strong> independently verifies math & syllabus fit.<br>
-                            3. Approved questions auto-save to Cloud Bank and trigger <strong>Protected FIFO Quota</strong> cleanup if a tag exceeds its limit.
+                        <div class="form-group">
+                            <label class="form-label">Select KSSR Standard 6 Topic Tags (Click to toggle)</label>
+                            <div id="manual-tag-chips" class="tag-selector"></div>
+                            <input type="text" id="q-custom-tag" class="form-control" style="margin-top: 8px;" placeholder="Optional extra tag (e.g. Word Problem, Past Year)">
                         </div>
 
-                        <button type="submit" id="ai-gen-btn" class="submit-btn">✨ Generate & Cross-Verify</button>
+                        <div class="form-group">
+                            <label class="form-label">Question Text</label>
+                            <textarea id="q-text" class="form-control" placeholder="Type your custom question here..." required></textarea>
+                        </div>
+
+                        <div class="row-2">
+                            <div class="form-group"><label class="form-label">Option A</label><input type="text" id="opt-A" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">Option B</label><input type="text" id="opt-B" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">Option C</label><input type="text" id="opt-C" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">Option D</label><input type="text" id="opt-D" class="form-control" required></div>
+                        </div>
+
+                        <div class="row-2">
+                            <div class="form-group">
+                                <label class="form-label">Correct Answer</label>
+                                <select id="q-correct" class="form-control" required>
+                                    <option value="0">Option A</option>
+                                    <option value="1">Option B</option>
+                                    <option value="2">Option C</option>
+                                    <option value="3">Option D</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Auto-Applied Source Tag</label>
+                                <input type="text" class="form-control" value="👩‍🏫 Teacher Custom + Standard 6" disabled>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Explanation (Shown to students after submission)</label>
+                            <input type="text" id="q-explanation" class="form-control" placeholder="Explain how to get the correct answer..." required>
+                        </div>
+
+                        <button type="submit" id="save-q-btn" class="submit-btn">💾 Save Custom Question to Cloud Bank</button>
                     </form>
                 </div>
 
-                <div class="card">
-                    <div class="card-header">
-                        <span class="card-title">🧐 Review, Edit & Publish AI Questions</span>
-                        <span style="background:#fef3c7; color:#b45309; padding:4px 11px; border-radius:20px; font-size:0.78rem; font-weight:700;" id="pending-count">0 Pending</span>
+                <!-- 右栏（粘性固定）：学生端实时预览卡片 -->
+                <div class="card anim-card custom-preview-card">
+                    <div class="card-header" style="border-bottom:1px solid #f1f5f9; padding-bottom:12px;">
+                        <span class="card-title">👁️ Live Student Preview</span>
+                        <span class="pill-indigo">Real-time</span>
                     </div>
 
-                    <div class="bank-list" id="review-list" style="max-height: 440px; margin-bottom: 16px;">
-                        <div class="empty-bank">Configure tags & quantity on the left, then click Generate.</div>
+                    <div class="preview-stage">
+                        <div class="q-tags" style="margin-bottom:10px;">
+                            <span class="q-tag tag-sub" id="prev-subject">Mathematics</span>
+                            <span class="q-tag tag-diff" id="prev-diff">Medium</span>
+                            <span class="q-tag tag-custom">👩‍🏫 Teacher Custom</span>
+                        </div>
+
+                        <div class="preview-question-text" id="prev-question">
+                            Your question text will appear here as you type...
+                        </div>
+
+                        <div class="preview-options-list">
+                            <div class="preview-opt is-correct" id="prev-opt-0"><span class="opt-letter">A</span> <span class="opt-val">Option A</span></div>
+                            <div class="preview-opt" id="prev-opt-1"><span class="opt-letter">B</span> <span class="opt-val">Option B</span></div>
+                            <div class="preview-opt" id="prev-opt-2"><span class="opt-letter">C</span> <span class="opt-val">Option C</span></div>
+                            <div class="preview-opt" id="prev-opt-3"><span class="opt-letter">D</span> <span class="opt-val">Option D</span></div>
+                        </div>
+
+                        <div class="q-explanation" style="margin-top:12px;">
+                            💡 <strong>Explanation:</strong> <span id="prev-exp">Students will see your step-by-step explanation after submitting.</span>
+                        </div>
                     </div>
 
-                    <div style="border-top: 1px solid #e2e8f0; padding-top: 16px;">
-                        <div class="form-group">
-                            <label class="form-label">Test Title (for checked questions: <span id="ai-selected-count">0</span>)</label>
-                            <input type="text" id="ai-test-title" class="form-control" placeholder="e.g. AI Diagnostic Test - Standard 6 Science">
-                        </div>
-
-                        <div class="row-2" style="margin-bottom: 14px; align-items: end;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label" for="ai-time-limit">⏱️ Time Limit (Mins)</label>
-                                <input type="number" id="ai-time-limit" class="form-control" min="0" max="180" placeholder="0 = Untimed">
-                            </div>
-                            <label style="display:flex; align-items:center; gap:8px; background:#fff1f2; border:1px solid #fecdd3; padding:10px 12px; border-radius:10px; cursor:pointer; font-size:0.78rem; font-weight:600; color:#be123c;">
-                                <input type="checkbox" id="ai-anti-cheat" style="width:16px; height:16px; accent-color:#e11d48; cursor:pointer;">
-                                🔒 Strict Exam (3-Strike Auto-Submit)
-                            </label>
-                        </div>
-                        <div class="row-2" style="margin-bottom: 10px;">
-                            <button type="button" id="approve-add-cart-btn" class="submit-btn">
-                                ➕ Approve & Add to Test Paper
-                            </button>
-                            <button type="button" id="approve-and-publish-btn" class="submit-btn btn-green">
-                                🎯 Approve & Generate PIN Now
-                            </button>
-                        </div>
-                        <button type="button" id="approve-only-btn" class="btn-outline" style="width:100%; font-size:0.88rem; padding:10px;">
-                            💾 Only Save Selected to Cloud Bank
-                        </button>
+                    <div class="ai-pipeline-card" style="margin-top:14px; margin-bottom:0;">
+                        <strong>🛡️ Protected from FIFO Auto-Cleanup</strong><br>
+                        Teacher Custom questions are permanently preserved in your Cloud Bank and can be mixed with System & Dual-AI questions anytime.
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 视图 3：老师自创题目 -->
-        <div id="view-custom" class="view-section">
-            <div class="header" style="margin-bottom: 20px;">
-                <h1>➕ Create Teacher Custom Question</h1>
-                <p>Write your own question. It will be saved into the Cloud Question Bank and automatically tagged as <strong>Teacher Custom</strong> (protected from FIFO auto-deletion).</p>
-            </div>
-
-            <div class="card" style="max-width: 780px;">
-                <form id="create-q-form">
-                    <div class="row-2">
-                        <div class="form-group">
-                            <label class="form-label">Subject</label>
-                            <select id="q-subject" class="form-control" required>
-                                <option value="Mathematics">Mathematics</option>
-                                <option value="Science">Science</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Difficulty / Type Tag</label>
-                            <select id="q-difficulty" class="form-control" required>
-                                <option value="Easy">Easy</option>
-                                <option value="Medium" selected>Medium</option>
-                                <option value="Hard">Hard</option>
-                                <option value="KBAT">KBAT</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Select KSSR Standard 6 Topic Tags (Click to toggle)</label>
-                        <div id="manual-tag-chips" class="tag-selector"></div>
-                        <input type="text" id="q-custom-tag" class="form-control" style="margin-top: 8px;" placeholder="Optional extra tag (e.g. Word Problem, Past Year)">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Question Text</label>
-                        <textarea id="q-text" class="form-control" placeholder="Type your custom question here..." required></textarea>
-                    </div>
-
-                    <div class="row-2">
-                        <div class="form-group"><label class="form-label">Option A</label><input type="text" id="opt-A" class="form-control" required></div>
-                        <div class="form-group"><label class="form-label">Option B</label><input type="text" id="opt-B" class="form-control" required></div>
-                        <div class="form-group"><label class="form-label">Option C</label><input type="text" id="opt-C" class="form-control" required></div>
-                        <div class="form-group"><label class="form-label">Option D</label><input type="text" id="opt-D" class="form-control" required></div>
-                    </div>
-
-                    <div class="row-2">
-                        <div class="form-group">
-                            <label class="form-label">Correct Answer</label>
-                            <select id="q-correct" class="form-control" required>
-                                <option value="0">Option A</option>
-                                <option value="1">Option B</option>
-                                <option value="2">Option C</option>
-                                <option value="3">Option D</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Auto-Applied Source Tag</label>
-                            <input type="text" class="form-control" value="👩‍🏫 Teacher Custom + Standard 6" disabled>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Explanation (Shown to students after submission)</label>
-                        <input type="text" id="q-explanation" class="form-control" placeholder="Explain how to get the correct answer..." required>
-                    </div>
-
-                    <button type="submit" id="save-q-btn" class="submit-btn">💾 Save Custom Question to Cloud Bank</button>
-                </form>
-            </div>
-        </div>
-
-        <!-- ==================== 视图 4：班级诊断分析 & 个人 PBD 评定 ==================== -->
+        <!-- ==================== 视图 4：极简分屏 + 标签页切换的班级诊断分析 ==================== -->
         <div id="view-analytics" class="view-section">
-            <div class="analytics-toolbar">
-                <div class="header">
-                    <h1>📊 Class Diagnostic Analytics & PBD Grading</h1>
-                    <p>Review class-wide KSSR mastery, then click any student below to inspect their individual radar chart and assign official PBD Band (TP 1–TP 6).</p>
+            <div class="page-head analytics-head">
+                <div>
+                    <div class="breadcrumb">Workspace / Class Analytics</div>
+                    <h1>Class Diagnostic & PBD Grading</h1>
+                    <p>Inspect KSSR mastery, spot weak topics instantly, and click any student to assign their official TP 1–TP 6 band.</p>
                 </div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <select id="analytics-class-filter" class="form-control" style="width:auto; min-width:130px;">
+
+                <!-- 折叠次要演示工具，保持主界面极简 -->
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="export-class-pdf-btn" class="btn-outline btn-autopick-trigger">
+                        📄 Export Class PDF
+                    </button>
+                    <details class="tools-dropdown" id="analytics-tools-dropdown">
+                        <summary class="btn-outline">⚙️ Demo Tools ▾</summary>
+                        <div class="dropdown-menu">
+                            <button type="button" id="seed-demo-results-btn" class="dropdown-item">⚡ Load Demo Class Results</button>
+                            <button type="button" id="clear-demo-results-btn" class="dropdown-item dropdown-item-danger">🗑️ Clear Demo Results</button>
+                        </div>
+                    </details>
+                </div>
+
+            <!-- 固定对齐筛选栏：彻底杜绝切换科目时跳动 -->
+            <div class="analytics-filter-bar anim-card">
+                <div class="segmented-control" id="analytics-subject-pills" role="tablist">
+                    <button type="button" class="seg-btn active" data-subject-tab="Mathematics">Mathematics</button>
+                    <button type="button" class="seg-btn" data-subject-tab="Science">Science</button>
+                </div>
+                <!-- 保留原 select 供 JS 逻辑无缝读取 -->
+                <select id="analytics-subject-filter" class="sr-only-select" aria-hidden="true">
+                    <option value="Mathematics" selected>Mathematics</option>
+                    <option value="Science">Science</option>
+                </select>
+
+                <div class="filter-divider"></div>
+
+                <div class="filter-select-group">
+                    <select id="analytics-class-filter" class="form-control filter-select-sm">
                         <option value="ALL">All Classes</option>
                     </select>
-                    <select id="analytics-subject-filter" class="form-control" style="width:auto; min-width:150px;">
-                        <option value="Mathematics">Mathematics</option>
-                        <option value="Science">Science</option>
-                    </select>
-                    <select id="analytics-test-filter" class="form-control" style="width:auto; min-width:190px;">
+                    <select id="analytics-test-filter" class="form-control filter-select-md">
                         <option value="ALL">All Assessments</option>
                     </select>
-                    <button type="button" id="seed-demo-results-btn" class="btn-outline">⚡ Load Demo Class Results</button>
-                    <button type="button" id="clear-demo-results-btn" class="btn-sm btn-danger" style="padding:8px 12px;">🗑️ Clear Demo</button>
                 </div>
             </div>
 
-            <!-- 4 个核心指标卡片 -->
+            <!-- 4 张精简 KPI 卡片（仅最弱与最强做极轻语义高亮） -->
             <div class="kpi-grid">
-                <div class="kpi-card">
-                    <div class="kpi-label">Submissions Analyzed</div>
-                    <div class="kpi-value" id="kpi-submissions">0</div>
+                <div class="kpi-card anim-card">
+                    <div class="kpi-top-row">
+                        <span class="kpi-label">Submissions Analyzed</span>
+                    </div>
+                    <div class="kpi-value tabular-num" id="kpi-submissions">0</div>
                     <div class="kpi-sub" id="kpi-graded-progress">0 graded by teacher</div>
                 </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Class Average</div>
-                    <div class="kpi-value" id="kpi-avg-score">--%</div>
+                <div class="kpi-card anim-card">
+                    <div class="kpi-top-row">
+                        <span class="kpi-label">Class Average</span>
+                    </div>
+                    <div class="kpi-value tabular-num" id="kpi-avg-score">--%</div>
                     <div class="kpi-sub" id="kpi-avg-pbd">Waiting for results</div>
                 </div>
-                <div class="kpi-card" style="border-left: 4px solid #ef4444;">
-                    <div class="kpi-label">Weakest KSSR Tag</div>
-                    <div class="kpi-value" id="kpi-weakest-tag" style="font-size:1.08rem; color:#dc2626;">--</div>
+                <div class="kpi-card kpi-card-alert anim-card">
+                    <div class="kpi-top-row">
+                        <span class="kpi-label">Weakest KSSR Topic</span>
+                        <span class="kpi-tag-alert">Needs Focus</span>
+                    </div>
+                    <div class="kpi-value kpi-topic-text" id="kpi-weakest-tag" style="color:#dc2626;">--</div>
                     <div class="kpi-sub" id="kpi-weakest-pct">Lowest class accuracy</div>
                 </div>
-                <div class="kpi-card" style="border-left: 4px solid #16a34a;">
-                    <div class="kpi-label">Strongest KSSR Tag</div>
-                    <div class="kpi-value" id="kpi-strongest-tag" style="font-size:1.08rem; color:#15803d;">--</div>
+                <div class="kpi-card kpi-card-success anim-card">
+                    <div class="kpi-top-row">
+                        <span class="kpi-label">Strongest KSSR Topic</span>
+                        <span class="kpi-tag-success">Top Mastery</span>
+                    </div>
+                    <div class="kpi-value kpi-topic-text" id="kpi-strongest-tag" style="color:#059669;">--</div>
                     <div class="kpi-sub" id="kpi-strongest-pct">Highest class accuracy</div>
                 </div>
             </div>
 
-            <!-- 中间：左侧全班平均雷达图 + 右侧全部标签详细掌握率 -->
-            <div class="grid-analytics">
-                <div class="card">
+            <!-- 左右分屏 + 右侧诊断标签页切换 -->
+            <div class="analytics-split">
+                <!-- 左栏 62%：专注的学生 PBD 成绩与批改表 -->
+                <div class="card anim-card split-table-card">
                     <div class="card-header">
                         <div>
-                            <span class="card-title">🕸️ Class Average Competency Radar</span>
-                            <div style="font-size:0.75rem; color:#64748b;" id="radar-mode-hint">Combined average of all students in selected test</div>
+                            <span class="card-title">🎓 Student PBD Grading Table</span>
+                            <div class="card-subtitle">Click any student row to inspect their individual radar chart and assign TP 1–TP 6.</div>
                         </div>
-                        <div class="mode-toggle">
-                            <button type="button" class="mode-btn active" id="radar-mode-weak5">Weakest 5 Focus</button>
-                            <button type="button" class="mode-btn" id="radar-mode-all">All Tested Tags</button>
-                        </div>
+                        <span id="table-count-pill" class="pill-indigo">0 Records</span>
                     </div>
-                    <div class="radar-wrapper">
-                        <canvas id="class-radar-chart"></canvas>
-                        <div id="radar-empty-msg" class="empty-bank" style="display:none;">
-                            No student results yet for this subject.<br>Click <strong>"⚡ Load Demo Class Results"</strong> above to preview!
-                        </div>
+                    <div class="data-table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Assessment</th>
+                                    <th>Score</th>
+                                    <th>Weakest Topic</th>
+                                    <th>PBD Grade</th>
+                                    <th>Submitted</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="student-results-tbody">
+                                <tr><td colspan="7" class="empty-bank">No student submissions found.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
-                <div class="card">
-                    <div class="card-header">
-                        <span class="card-title">📈 All Tested KSSR Tags (Class Avg)</span>
-                        <span style="font-size:0.76rem; color:#dc2626; font-weight:600;">Red &lt; 65% Needs Focus</span>
+                <!-- 右栏 38%（粘性固定）：带标签页切换的班级诊断面板 -->
+                <div class="card anim-card split-diag-card">
+                    <div class="diag-panel-header">
+                        <span class="card-title">Class Diagnostic Overview</span>
+                        <div class="panel-tabs" id="diag-panel-tabs" role="tablist">
+                            <button type="button" class="panel-tab active" data-diag-tab="radar">🕸️ Radar</button>
+                            <button type="button" class="panel-tab" data-diag-tab="topics">📈 All Topics</button>
+                        </div>
                     </div>
-                    <div class="mastery-list" id="tag-mastery-list">
-                        <div class="empty-bank">No diagnostic breakdown available yet.</div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- 底部：学生成绩明细表 -->
-            <div class="card">
-                <div class="card-header">
-                    <div>
-                        <span class="card-title">🎓 Student Assessment Submissions & PBD Evaluation</span>
-                        <div style="font-size:0.78rem; color:#64748b;">Click any student row to view their individual radar chart and confirm official TP 1–TP 6 grade.</div>
+                    <!-- Tab 1：全班能力雷达图 -->
+                    <div class="diag-tab-pane active" id="diag-pane-radar">
+                        <div class="radar-subbar">
+                            <div class="card-subtitle" id="radar-mode-hint">Combined average of selected class</div>
+                            <div class="mode-toggle">
+                                <button type="button" class="mode-btn active" id="radar-mode-weak5">Weakest 5</button>
+                                <button type="button" class="mode-btn" id="radar-mode-all">All Tags</button>
+                            </div>
+                        </div>
+                        <div class="radar-wrapper">
+                            <canvas id="class-radar-chart"></canvas>
+                            <div id="radar-empty-msg" class="empty-bank" style="display:none;">
+                                No student results yet for this subject.<br>Open <strong>"⚙️ Demo Tools"</strong> above to load sample data.
+                            </div>
+                        </div>
                     </div>
-                    <span id="table-count-pill" style="background:#f3e8ff; color:#7e22ce; padding:4px 11px; border-radius:20px; font-size:0.78rem; font-weight:600;">0 Records</span>
-                </div>
-                <div class="data-table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Student Name</th>
-                                <th>Assessment (PIN)</th>
-                                <th>Score</th>
-                                <th>Weakest Tag</th>
-                                <th>Teacher PBD Grade</th>
-                                <th>Submitted</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="student-results-tbody">
-                            <tr><td colspan="7" class="empty-bank">No student submissions found.</td></tr>
-                        </tbody>
-                    </table>
+
+                    <!-- Tab 2：全部 KSSR 单元进度条 -->
+                    <div class="diag-tab-pane" id="diag-pane-topics">
+                        <div class="radar-subbar">
+                            <div class="card-subtitle">Sorted from weakest to strongest</div>
+                            <span style="font-size:0.73rem; color:#dc2626; font-weight:600;">Red &lt; 65% Needs Focus</span>
+                        </div>
+                        <div class="mastery-list" id="tag-mastery-list">
+                            <div class="empty-bank">No diagnostic breakdown available yet.</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
     <!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 ==================== -->
     <div id="student-eval-modal" class="modal-overlay">
         <div class="modal-box xl">
-            <div class="card-header" style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:10px;">
+            <div class="card-header" style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:12px;">
                 <div>
-                    <h2 id="eval-student-name" style="color:#1e1b4b; font-size:1.35rem;">Student Name</h2>
-                    <div id="eval-test-meta" style="font-size:0.82rem; color:#64748b; margin-top:2px;">Assessment Info</div>
+                    <h2 id="eval-student-name" style="color:#0f172a; font-size:1.3rem;">Student Name</h2>
+                    <div id="eval-test-meta" style="font-size:0.8rem; color:#64748b; margin-top:2px;">Assessment Info</div>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <span id="eval-score-badge" style="background:#f3e8ff; color:#7e22ce; padding:6px 14px; border-radius:99px; font-weight:700; font-size:0.9rem;">0/0 (0%)</span>
+                    <span id="eval-score-badge" class="pill-indigo" style="padding:6px 14px; font-size:0.88rem;">0/0 (0%)</span>
+                    <button type="button" id="export-student-pdf-btn" class="btn-sm btn-add-q" style="padding:7px 12px;">📄 Export PDF</button>
                     <button type="button" id="close-eval-modal-btn" class="btn-sm btn-danger" style="padding:7px 12px;">✕ Close</button>
                 </div>
             </div>
 
             <div class="eval-grid">
-                <div style="background:#faf5ff; border:1px solid #e9d5ff; border-radius:18px; padding:18px;">
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:16px; padding:18px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <strong style="color:#1e1b4b; font-size:0.95rem;">🕸️ Individual Diagnostic Radar</strong>
-                        <span style="font-size:0.74rem; color:#64748b;">Purple = Student | Gray Dashed = Class Avg</span>
+                        <strong style="color:#0f172a; font-size:0.92rem;">🕸️ Individual Diagnostic Radar</strong>
+                        <span style="font-size:0.73rem; color:#64748b;">Indigo = Student | Gray = Class Avg</span>
                     </div>
-                    <div style="position:relative; height:360px;">
+                    <div style="position:relative; height:350px;">
                         <canvas id="student-radar-chart"></canvas>
                     </div>
                 </div>
 
                 <div>
-                    <div style="font-weight:700; color:#1e1b4b; font-size:0.95rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Tag</div>
+                    <div style="font-weight:700; color:#0f172a; font-size:0.92rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Tag</div>
                     <div class="eval-tag-scroll" id="eval-tag-list"></div>
 
-                    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:16px; padding:16px;">
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                            <strong style="color:#1e1b4b; font-size:0.95rem;">👩‍🏫 Teacher Official PBD Grade</strong>
-                            <span id="eval-ref-pbd" style="font-size:0.76rem; color:#64748b; font-weight:600;">System Ref: TP 4</span>
+                            <strong style="color:#0f172a; font-size:0.92rem;">👩‍🏫 Teacher Official PBD Grade</strong>
+                            <span id="eval-ref-pbd" style="font-size:0.75rem; color:#64748b; font-weight:600;">System Ref: TP 4</span>
                         </div>
                         <p style="font-size:0.76rem; color:#64748b; margin-bottom:8px;">
                             Select the student's final Tahap Penguasaan (TP 1–TP 6) based on the radar chart evidence:
@@ -517,7 +515,7 @@
 
                         <div class="form-group" style="margin-bottom:12px;">
                             <label class="form-label" style="font-size:0.82rem;">Teacher Remark / Feedback (Visible to Student)</label>
-                            <textarea id="eval-teacher-remark" class="form-control" style="min-height:64px; font-size:0.84rem;" placeholder="e.g. Strong in Money & Whole Numbers, needs more practice on 24-hour Time conversion."></textarea>
+                            <textarea id="eval-teacher-remark" class="form-control" style="min-height:64px; font-size:0.84rem;" placeholder="e.g. Strong in Money & Whole Numbers, needs more practice on Time conversion."></textarea>
                         </div>
 
                         <button type="button" id="save-pbd-grade-btn" class="submit-btn btn-green">
@@ -532,9 +530,9 @@
     <!-- ==================== 生成 Test PIN 成功弹窗 ==================== -->
     <div id="pin-modal" class="modal-overlay">
         <div class="modal-box">
-            <div style="font-size: 2.5rem; margin-bottom: 6px;">🎉</div>
-            <h2 style="color: #1e1b4b; font-size: 1.4rem;">Test Published Successfully!</h2>
-            <p id="modal-test-title" style="color: #64748b; font-size: 0.9rem; margin-top: 4px;"></p>
+            <div style="font-size: 2.3rem; margin-bottom: 6px;">🎉</div>
+            <h2 style="color: #0f172a; font-size: 1.35rem;">Test Published Successfully!</h2>
+            <p id="modal-test-title" style="color: #64748b; font-size: 0.88rem; margin-top: 4px;"></p>
             <div class="big-pin" id="modal-pin-code">000000</div>
             <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 18px;">Share this 6-digit PIN with your Standard 6 students to start the diagnostic assessment.</p>
             <div class="row-2">
@@ -548,11 +546,11 @@
     <div id="import-modal" class="modal-overlay">
         <div class="modal-box wide">
             <div class="card-header" style="margin-bottom:10px;">
-                <h2 style="color:#1e1b4b; font-size:1.3rem;">📥 Bulk Import KSSR Questions</h2>
+                <h2 style="color:#0f172a; font-size:1.25rem;">📥 Bulk Import KSSR Questions</h2>
                 <button type="button" id="close-import-modal-btn" class="btn-sm btn-danger">✕</button>
             </div>
-            <p style="font-size:0.84rem; color:#64748b; margin-bottom:14px;">
-                Quickly upload 50–100+ pre-prepared KSSR Standard 6 questions per tag into Firebase Firestore using CSV (Excel) or JSON format.
+            <p style="font-size:0.83rem; color:#64748b; margin-bottom:14px;">
+                Quickly upload pre-prepared KSSR Standard 6 questions per tag into Firebase Firestore using CSV (Excel) or JSON format.
             </p>
 
             <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
@@ -582,12 +580,367 @@
             <div class="progress-track" id="import-progress-track">
                 <div class="progress-fill" id="import-progress-fill"></div>
             </div>
-            <div id="import-status-text" style="font-size:0.82rem; color:#6d28d9; margin-bottom:12px; min-height:18px;"></div>
+            <div id="import-status-text" style="font-size:0.82rem; color:#4f46e5; margin-bottom:12px; min-height:18px;"></div>
 
             <button type="button" id="start-import-btn" class="submit-btn btn-green">🚀 Import Questions to Firestore</button>
         </div>
     </div>
 
+    <!-- ==================== 方案 A 升级：居中试卷复核与发布弹窗 ==================== -->
+    <div id="paper-drawer-overlay" class="drawer-overlay">
+        <div class="slide-drawer paper-review-modal" role="dialog" aria-label="Review & Publish Test Paper">
+            <div class="drawer-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span class="card-title" style="font-size:1.12rem;">📝 Review Test Paper & Generate PIN</span>
+                    <span class="pill-emerald" id="cart-count">0 Selected</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" id="drawer-autopick-shortcut" class="btn-sm btn-add-q">🎲 Auto-Pick Mix</button>
+                    <button type="button" id="clear-cart-btn" class="btn-sm btn-danger" style="display:none;">🗑️ Clear All</button>
+                    <button type="button" id="close-paper-drawer-btn" class="drawer-close-btn" title="Close">✕</button>
+                </div>
+            </div>
+
+            <div class="paper-modal-grid">
+                <!-- 左栏：完整题目复核区（可看到完整题干、选项、答案与解析） -->
+                <div class="paper-review-col">
+                    <div class="review-col-head">
+                        <span style="font-size:0.8rem; font-weight:700; color:#334155;">📋 Full Question Preview</span>
+                        <span style="font-size:0.74rem; color:#64748b;">Verify questions & answers below before publishing</span>
+                    </div>
+                    <div class="cart-list paper-review-list" id="cart-list">
+                        <div class="empty-bank" style="padding:36px 16px;">No questions selected yet. Click "+ Add to Test" in the bank or use Auto-Pick above.</div>
+                    </div>
+                </div>
+
+                <!-- 右栏：试卷设置与一键发 PIN -->
+                <div class="paper-settings-col">
+                    <div id="cart-mix-summary" class="cart-mix-summary" style="display:none;"></div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="test-title-input">Assessment Title</label>
+                        <input type="text" id="test-title-input" class="form-control" placeholder="e.g. Standard 6 Math Midterm Paper (15 Qs)">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="bank-time-limit">⏱️ Time Limit (Minutes)</label>
+                        <input type="number" id="bank-time-limit" class="form-control" min="0" max="180" placeholder="0 = Untimed">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Exam Integrity Mode</label>
+                        <label class="strict-toggle-label" style="width:100%;">
+                            <input type="checkbox" id="bank-anti-cheat">
+                            🔒 Strict Exam (3-Strike Auto-Submit)
+                        </label>
+                    </div>
+
+                    <div class="paper-settings-footer">
+                        <p style="font-size:0.75rem; color:#64748b; margin-bottom:10px; line-height:1.45;">
+                            Everything looks good? Click below to lock these questions and generate a 6-digit student PIN.
+                        </p>
+                        <button type="button" id="generate-bank-test-btn" class="submit-btn btn-green">
+                            🚀 Generate Test & Get Student PIN
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 方案 A：三源混搭 Auto-Pick 弹窗 ==================== -->
+    <div id="autopick-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 540px;">
+            <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                    <h2 style="color:#0f172a; font-size:1.18rem;">🎲 Hybrid Auto-Pick Questions</h2>
+                    <div id="autopick-avail-hint" style="font-size:0.76rem; color:#64748b; margin-top:2px;">Avail: 0 Sys | 0 Custom | 0 AI</div>
+                </div>
+                <button type="button" id="close-autopick-modal-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+
+            <div class="autopick-box" style="margin-bottom:0;">
+                <div style="font-size:0.78rem; color:#475569; margin-bottom:7px; font-weight:600;">
+                    Target KSSR Tags (Multi-Select; leave empty for all tags):
+                </div>
+                <div id="autopick-tag-chips" class="tag-selector" style="max-height:150px; margin-bottom:12px; background:white;"></div>
+                <div class="autopick-grid" style="margin-bottom:14px;">
+                    <div class="autopick-field">
+                        <label for="autopick-sys">🏛️ System</label>
+                        <input type="number" id="autopick-sys" min="0" max="100" value="4">
+                    </div>
+                    <div class="autopick-field">
+                        <label for="autopick-custom">👩‍🏫 Custom</label>
+                        <input type="number" id="autopick-custom" min="0" max="100" value="2">
+                    </div>
+                    <div class="autopick-field">
+                        <label for="autopick-ai">🤖 Dual-AI</label>
+                        <input type="number" id="autopick-ai" min="0" max="100" value="4">
+                    </div>
+                </div>
+                <button type="button" id="autopick-btn" class="submit-btn btn-green" style="padding:10px 14px; font-size:0.86rem;">
+                    🎲 Auto-Pick Hybrid Mix into Test Paper
+                </button>
+            </div>
+        </div>
+    </div>
+<!-- ==================== Dual-AI 配置生成弹窗 ==================== -->
+    <div id="ai-config-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 580px;">
+            <div class="card-header" style="margin-bottom:12px;">
+                <h2 style="color:#0f172a; font-size:1.2rem;">✨ Configure Dual-AI Generation</h2>
+                <button type="button" id="close-ai-config-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+            <form id="ai-gen-form">
+                <div class="row-2">
+                    <div class="form-group">
+                        <label class="form-label">Subject</label>
+                        <select id="ai-subject" class="form-control">
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Science">Science</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Grade Level</label>
+                        <select id="ai-grade" class="form-control">
+                            <option value="Standard 6" selected>Standard 6 (KSSR)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Select Target Tags (Multi-Select Enabled)</label>
+                    <div id="ai-tag-chips" class="tag-selector"></div>
+                </div>
+
+                <div class="row-2">
+                    <div class="form-group">
+                        <label class="form-label">Number of Questions</label>
+                        <input type="number" id="ai-count" class="form-control" min="1" max="40" value="10" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Difficulty</label>
+                        <select id="ai-difficulty" class="form-control">
+                            <option value="Mixed" selected>Mixed (Easy to KBAT)</option>
+                            <option value="Easy">Easy</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Hard">Hard</option>
+                            <option value="KBAT">KBAT</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="ai-pipeline-card">
+                    <strong>Dual-AI Pipeline + Auto FIFO Retention</strong><br>
+                    1. <strong>Gemini 3.5 Flash-Lite</strong> drafts KSSR questions for your chosen tags.<br>
+                    2. <strong>GPT-OSS 120B (Groq)</strong> independently verifies math & syllabus fit.<br>
+                    3. Approved questions auto-save to Cloud Bank with Protected FIFO cleanup.
+                </div>
+
+                <button type="submit" id="ai-gen-btn" class="submit-btn btn-ai-shimmer">✨ Generate & Cross-Verify</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Dual-AI 审核通过与发布弹窗 ==================== -->
+    <div id="ai-publish-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 540px;">
+            <div class="card-header" style="margin-bottom:12px;">
+                <h2 style="color:#0f172a; font-size:1.2rem;">🚀 Publish or Save AI Questions</h2>
+                <button type="button" id="close-ai-publish-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Test Title (for checked questions: <span id="ai-selected-count" style="color:#4f46e5; font-weight:700;">0</span>)</label>
+                <input type="text" id="ai-test-title" class="form-control" placeholder="e.g. AI Diagnostic Test - Standard 6 Science">
+            </div>
+
+            <div class="row-2" style="margin-bottom: 16px; align-items: end;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="ai-time-limit">⏱️ Time Limit (Mins)</label>
+                    <input type="number" id="ai-time-limit" class="form-control" min="0" max="180" placeholder="0 = Untimed">
+                </div>
+                <label class="strict-toggle-label">
+                    <input type="checkbox" id="ai-anti-cheat">
+                    🔒 Strict Exam (3-Strike)
+                </label>
+            </div>
+
+            <div class="row-2" style="margin-bottom: 10px;">
+                <button type="button" id="approve-add-cart-btn" class="submit-btn">
+                    ➕ Approve & Add to Paper
+                </button>
+                <button type="button" id="approve-and-publish-btn" class="submit-btn btn-green">
+                    🎯 Approve & Get PIN
+                </button>
+            </div>
+            <button type="button" id="approve-only-btn" class="btn-outline" style="width:100%; font-size:0.85rem; padding:9px;">
+                💾 Only Save Selected to Cloud Bank
+            </button>
+        </div>
+    </div>
+    
+    <!-- ==================== Dual-AI 配置生成弹窗 ==================== -->
+    <div id="ai-config-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 580px;">
+            <div class="card-header" style="margin-bottom:12px;">
+                <h2 style="color:#0f172a; font-size:1.2rem;">✨ Configure Dual-AI Generation</h2>
+                <button type="button" id="close-ai-config-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+            <form id="ai-gen-form">
+                <div class="row-2">
+                    <div class="form-group">
+                        <label class="form-label">Subject</label>
+                        <select id="ai-subject" class="form-control">
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Science">Science</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Grade Level</label>
+                        <select id="ai-grade" class="form-control">
+                            <option value="Standard 6" selected>Standard 6 (KSSR)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Select Target Tags (Multi-Select Enabled)</label>
+                    <div id="ai-tag-chips" class="tag-selector"></div>
+                </div>
+
+                <div class="row-2">
+                    <div class="form-group">
+                        <label class="form-label">Number of Questions</label>
+                        <input type="number" id="ai-count" class="form-control" min="1" max="40" value="10" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Difficulty</label>
+                        <select id="ai-difficulty" class="form-control">
+                            <option value="Mixed" selected>Mixed (Easy to KBAT)</option>
+                            <option value="Easy">Easy</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Hard">Hard</option>
+                            <option value="KBAT">KBAT</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="ai-pipeline-card">
+                    <strong>Dual-AI Pipeline + Auto FIFO Retention</strong><br>
+                    1. <strong>Gemini 3.5 Flash-Lite</strong> drafts KSSR questions for your chosen tags.<br>
+                    2. <strong>GPT-OSS 120B (Groq)</strong> independently verifies math & syllabus fit.<br>
+                    3. Approved questions auto-save to Cloud Bank with Protected FIFO cleanup.
+                </div>
+
+                <button type="submit" id="ai-gen-btn" class="submit-btn btn-ai-shimmer">✨ Generate & Cross-Verify</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Dual-AI 审核通过与发布弹窗 ==================== -->
+    <div id="ai-publish-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 540px;">
+            <div class="card-header" style="margin-bottom:12px;">
+                <h2 style="color:#0f172a; font-size:1.2rem;">🚀 Publish or Save AI Questions</h2>
+                <button type="button" id="close-ai-publish-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Test Title (for checked questions: <span id="ai-selected-count" style="color:#4f46e5; font-weight:700;">0</span>)</label>
+                <input type="text" id="ai-test-title" class="form-control" placeholder="e.g. AI Diagnostic Test - Standard 6 Science">
+            </div>
+
+            <div class="row-2" style="margin-bottom: 16px; align-items: end;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="ai-time-limit">⏱️ Time Limit (Mins)</label>
+                    <input type="number" id="ai-time-limit" class="form-control" min="0" max="180" placeholder="0 = Untimed">
+                </div>
+                <label class="strict-toggle-label">
+                    <input type="checkbox" id="ai-anti-cheat">
+                    🔒 Strict Exam (3-Strike)
+                </label>
+            </div>
+
+            <div class="row-2" style="margin-bottom: 10px;">
+                <button type="button" id="approve-add-cart-btn" class="submit-btn">
+                    ➕ Approve & Add to Paper
+                </button>
+                <button type="button" id="approve-and-publish-btn" class="submit-btn btn-green">
+                    🎯 Approve & Get PIN
+                </button>
+            </div>
+            <button type="button" id="approve-only-btn" class="btn-outline" style="width:100%; font-size:0.85rem; padding:9px;">
+                💾 Only Save Selected to Cloud Bank
+            </button>
+        </div>
+    </div>
+    
+    <!-- ==================== 系统设置弹窗 (Language / Theme / PDF Header / Guide) ==================== -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-box wide" style="max-width: 520px;">
+            <div class="card-header" style="border-bottom:1px solid var(--border-subtle); padding-bottom:12px; margin-bottom:16px;">
+                <div>
+                    <h2 style="font-size:1.18rem; color:var(--text-primary);">⚙️ Dashboard Settings</h2>
+                    <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">Preferences are saved automatically on this browser.</div>
+                </div>
+                <button type="button" id="close-settings-btn" class="btn-sm btn-danger">✕</button>
+            </div>
+
+            <!-- 1. 语言选择 -->
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">🌐 Interface Language</div>
+                    <div class="setting-desc">Switch between English (DLP) and Bahasa Melayu</div>
+                </div>
+                <div class="segmented-control" id="setting-lang-group">
+                    <button type="button" class="seg-btn active" data-lang="en" style="min-width:82px;">English</button>
+                    <button type="button" class="seg-btn" data-lang="bm" style="min-width:82px;">BM</button>
+                </div>
+            </div>
+
+            <!-- 2. 外观主题 -->
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">🎨 Appearance Theme</div>
+                    <div class="setting-desc">Light, Dark, or follow your device system</div>
+                </div>
+                <div class="segmented-control" id="setting-theme-group">
+                    <button type="button" class="seg-btn active" data-theme="light" style="min-width:64px;">☀️ Light</button>
+                    <button type="button" class="seg-btn" data-theme="dark" style="min-width:64px;">🌙 Dark</button>
+                    <button type="button" class="seg-btn" data-theme="system" style="min-width:68px;">💻 Auto</button>
+                </div>
+            </div>
+
+            <!-- 3. 顶部 3 步引导条开关 -->
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">🧭 3-Step Quick Guide Bar</div>
+                    <div class="setting-desc">Show the workflow guide at the top of the workspace</div>
+                </div>
+                <label class="switch-toggle">
+                    <input type="checkbox" id="setting-show-guide" checked>
+                    <span class="switch-slider"></span>
+                </label>
+            </div>
+
+            <!-- 4. PDF 报告学校抬头 -->
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+                <div class="setting-title" style="margin-bottom:8px;">🏫 PDF Report Header (Printed on A4 Reports)</div>
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label class="form-label" for="setting-school-name">School Name</label>
+                    <input type="text" id="setting-school-name" class="form-control" placeholder="e.g. SK / SJK(C) Chung Hua, Sibu">
+                </div>
+                <div class="form-group" style="margin-bottom:14px;">
+                    <label class="form-label" for="setting-dept-name">Department / Subtitle</label>
+                    <input type="text" id="setting-dept-name" class="form-control" placeholder="e.g. KSSR Standard 6 STEM Diagnostic Unit">
+                </div>
+            </div>
+
+            <button type="button" id="save-settings-btn" class="submit-btn">💾 Save & Apply Settings</button>
+        </div>
+    </div>
+    
     <script type="module" src="../js/teacher.js"></script>
 </body>
 </html>

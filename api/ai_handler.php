@@ -1,7 +1,8 @@
 <?php
 // api/ai_handler.php —— Dual-AI Backend (Gemini 3.5 Flash-Lite + Groq GPT-OSS 120B)
+// 已加入：503/429 自动重试 + 8192 输出防截断 + JSON 容错与自动重试
 header('Content-Type: application/json; charset=utf-8');
-set_time_limit(120);
+set_time_limit(180);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -46,51 +47,88 @@ if (empty($tags)) {
     exit;
 }
 
-function callJsonApi(string $url, array $headers, array $payload, int $timeoutSec = 50): array {
+function callJsonApi(string $url, array $headers, array $payload, int $timeoutSec = 60, int $maxRetries = 3): array {
     $headers[] = 'Expect:';
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER     => $headers,
-        CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
-        CURLOPT_CONNECTTIMEOUT => 12,
-        CURLOPT_TIMEOUT        => $timeoutSec,
-    ]);
-    $raw      = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr  = curl_error($ch);
-    curl_close($ch);
+    $lastException = null;
 
-    if ($curlErr) {
-        throw new Exception("Network cURL error: " . $curlErr, 0);
+    for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT        => $timeoutSec,
+        ]);
+        $raw      = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr  = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlErr) {
+            $lastException = new Exception("Network cURL error: " . $curlErr, 0);
+            if ($attempt < $maxRetries) {
+                usleep(1500000 * $attempt);
+                continue;
+            }
+            throw $lastException;
+        }
+
+        $decoded = json_decode($raw, true);
+        if ($httpCode >= 400) {
+            $apiMsg = $decoded['error']['message'] ?? substr($raw, 0, 300);
+            $lastException = new Exception("API HTTP {$httpCode}: {$apiMsg}", $httpCode);
+            // 遇到 429 限流或 5xx 服务器临时繁忙，等待后自动重试
+            if (in_array($httpCode, [429, 500, 502, 503, 504], true) && $attempt < $maxRetries) {
+                usleep(1800000 * $attempt);
+                continue;
+            }
+            throw $lastException;
+        }
+
+        return $decoded ?: [];
     }
 
-    $decoded = json_decode($raw, true);
-    if ($httpCode >= 400) {
-        $apiMsg = $decoded['error']['message'] ?? substr($raw, 0, 300);
-        throw new Exception("API HTTP {$httpCode}: {$apiMsg}", $httpCode);
-    }
-    return $decoded ?: [];
+    throw $lastException ?: new Exception("Unknown API error");
 }
 
 function extractJsonObject(string $text): array {
     $clean = trim($text);
+    // 去掉 BOM 和 Markdown 代码块包裹
+    $clean = preg_replace('/^\xEF\xBB\xBF/', '', $clean);
     $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);$clean = preg_replace('/\s*```$/', '', $clean);
-    $data = json_decode($clean, true);
-    if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
-        return $data;
-    }
-    $start = strpos($clean, '{');
-    $end   = strrpos($clean, '}');
-    if ($start !== false && $end !== false && $end > $start) {
-        $sub  = substr($clean, $start, $end - $start + 1);
-        $data = json_decode($sub, true);
+    $clean = trim($clean);
+
+    $tryDecode = function (string $str) {
+        $data = json_decode($str, true);
         if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
             return $data;
         }
+        // 清理尾随逗号和非法控制字符后再试一次
+        $fixed = preg_replace('/,\s*([}\]])/', '$1', $str);
+        $fixed = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $fixed);
+        $data = json_decode($fixed, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
+            return $data;
+        }
+        return null;
+    };
+
+    if (($parsed = $tryDecode($clean)) !== null) {
+        return $parsed;
     }
+
+    $start = strpos($clean, '{');
+    $end   = strrpos($clean, '}');
+    if ($start !== false && $end !== false && $end > $start) {
+        $sub = substr($clean, $start, $end - $start + 1);
+        if (($parsed = $tryDecode($sub)) !== null) {
+            return $parsed;
+        }
+    }
+
     throw new Exception("Invalid JSON from model: " . substr($clean, 0, 250));
 }
 
@@ -98,7 +136,7 @@ try {
     $tagsListStr = implode(', ', $tags);
 
     // =========================================================================
-    // 阶段 1：Gemini 3.5 Flash-Lite 出题（压低思考开销，速度极快）
+    // 阶段 1：Gemini 3.5 Flash-Lite 出题（含 JSON 异常自动重试）
     // =========================================================================
     $t1 = microtime(true);
     $geminiModel = 'gemini-3.5-flash-lite';
@@ -115,7 +153,7 @@ Rules:
 2. Exactly 4 distinct options without "A./B./C./D." prefixes.
 3. "correctIndex" is integer 0-3. "tag" must exactly match one of: {$tagsListStr}.
 4. Keep "explanation" concise (1-2 sentences).
-5. Return ONLY valid JSON:
+5. Return ONLY valid JSON with properly escaped strings:
 {"questions":[{"tag":"","difficulty":"Easy|Medium|Hard|KBAT","questionText":"","options":["","","",""],"correctIndex":0,"explanation":""}]}
 PROMPT;
 
@@ -125,56 +163,75 @@ PROMPT;
         null
     ];
 
-    $geminiRes = null;
-    $lastGeminiErr = null;
-    foreach ($thinkingOptions as $tCfg) {
-        $genConfig = [
-            'temperature'      => 0.7,
-            'maxOutputTokens'  => 4096,
-            'responseMimeType' => 'application/json'
-        ];
-        if ($tCfg !== null) {
-            $genConfig['thinkingConfig'] = $tCfg;
-        }
+    $draftList = [];
+    $lastStage1Err = null;
 
-        $geminiPayload = [
-            'contents' => [
-                ['role' => 'user', 'parts' => [['text' => $genPrompt]]]
-            ],
-            'generationConfig' => $genConfig
-        ];
-
+    for ($jsonAttempt = 1; $jsonAttempt <= 2; $jsonAttempt++) {
         try {
-            $geminiRes = callJsonApi($geminiUrl, ['Content-Type: application/json'], $geminiPayload, 50);
+            $geminiRes = null;
+            $lastGeminiErr = null;
+            foreach ($thinkingOptions as $tCfg) {
+                $genConfig = [
+                    'temperature'      => 0.65,
+                    'maxOutputTokens'  => 8192,
+                    'responseMimeType' => 'application/json'
+                ];
+                if ($tCfg !== null) {
+                    $genConfig['thinkingConfig'] = $tCfg;
+                }
+
+                $geminiPayload = [
+                    'contents' => [
+                        ['role' => 'user', 'parts' => [['text' => $genPrompt]]]
+                    ],
+                    'generationConfig' => $genConfig
+                ];
+
+                try {
+                    $geminiRes = callJsonApi($geminiUrl, ['Content-Type: application/json'], $geminiPayload, 60, 3);
+                    break;
+                } catch (Exception $ex) {
+                    $lastGeminiErr = $ex;
+                    if ($ex->getCode() !== 400) {
+                        throw new Exception("[Stage 1: Gemini] " . $ex->getMessage(), $ex->getCode());
+                    }
+                }
+            }
+
+            if (!$geminiRes) {
+                throw new Exception("[Stage 1: Gemini] " . ($lastGeminiErr ? $lastGeminiErr->getMessage() : "Unknown error"));
+            }
+
+            $parts      = $geminiRes['candidates'][0]['content']['parts'] ?? [];
+            $geminiText = '';
+            foreach ($parts as $p) {
+                if (!empty($p['thought'])) continue;
+                if (isset($p['text'])) {
+                    $geminiText .= $p['text'];
+                }
+            }
+            if (!$geminiText) {
+                throw new Exception("[Stage 1: Gemini] Returned an empty response.");
+            }
+
+            $draftData = extractJsonObject($geminiText);
+            $draftList = $draftData['questions'] ?? [];
+            if (empty($draftList)) {
+                throw new Exception("[Stage 1: Gemini] Did not return any questions.");
+            }
             break;
         } catch (Exception $ex) {
-            $lastGeminiErr = $ex;
-            if ($ex->getCode() !== 400) {
-                throw new Exception("[Stage 1: Gemini] " . $ex->getMessage());
+            $lastStage1Err = $ex;
+            if ($jsonAttempt < 2 && strpos($ex->getMessage(), 'Invalid JSON') !== false) {
+                usleep(800000);
+                continue;
             }
+            throw $ex;
         }
     }
 
-    if (!$geminiRes) {
-        throw new Exception("[Stage 1: Gemini] " . ($lastGeminiErr ? $lastGeminiErr->getMessage() : "Unknown error"));
-    }
-
-    $parts      = $geminiRes['candidates'][0]['content']['parts'] ?? [];
-    $geminiText = '';
-    foreach ($parts as $p) {
-        if (!empty($p['thought'])) continue;
-        if (isset($p['text'])) {
-            $geminiText .= $p['text'];
-        }
-    }
-    if (!$geminiText) {
-        throw new Exception("[Stage 1: Gemini] Returned an empty response.");
-    }
-
-    $draftData = extractJsonObject($geminiText);
-    $draftList = $draftData['questions'] ?? [];
     if (empty($draftList)) {
-        throw new Exception("[Stage 1: Gemini] Did not return any questions.");
+        throw $lastStage1Err ?: new Exception("[Stage 1: Gemini] Failed to generate questions.");
     }
     $geminiTime = round(microtime(true) - $t1, 2);
 
@@ -199,53 +256,70 @@ Return ONLY valid JSON:
 {"questions":[{"tag":"","difficulty":"Easy|Medium|Hard|KBAT","questionText":"","options":["","","",""],"correctIndex":0,"explanation":"","verificationStatus":"Verified","reviewNotes":""}]}
 PROMPT;
 
-    $groqPayload = [
-        'model'            => $groqModel,
-        'temperature'      => 0.2,
-        'reasoning_effort' => 'low',
-        'response_format'  => ['type' => 'json_object'],
-        'messages'         => [
-            [
-                'role'    => 'system',
-                'content' => 'You are a KSSR STEM exam verifier. Reply with valid JSON object only.'
-            ],
-            [
-                'role'    => 'user',
-                'content' => $verifyPrompt
-            ]
-        ]
-    ];
-
     $groqHeaders = [
         'Content-Type: application/json',
         'Authorization: Bearer ' . GROQ_API_KEY
     ];
 
-    try {
-        $groqRes = callJsonApi($groqUrl, $groqHeaders, $groqPayload, 50);
-    } catch (Exception $ex) {
-        if ($ex->getCode() === 400) {
-            // 若模型不支持 reasoning_effort 参数则降级重试
-            unset($groqPayload['reasoning_effort']);
+    $finalList = [];
+    $lastStage2Err = null;
+
+    for ($jsonAttempt = 1; $jsonAttempt <= 2; $jsonAttempt++) {
+        try {
+            $groqPayload = [
+                'model'            => $groqModel,
+                'temperature'      => 0.2,
+                'max_tokens'       => 8192,
+                'reasoning_effort' => 'low',
+                'response_format'  => ['type' => 'json_object'],
+                'messages'         => [
+                    [
+                        'role'    => 'system',
+                        'content' => 'You are a KSSR STEM exam verifier. Reply with valid JSON object only.'
+                    ],
+                    [
+                        'role'    => 'user',
+                        'content' => $verifyPrompt
+                    ]
+                ]
+            ];
+
             try {
-                $groqRes = callJsonApi($groqUrl, $groqHeaders, $groqPayload, 50);
-            } catch (Exception $ex2) {
-                throw new Exception("[Stage 2: Groq] " . $ex2->getMessage());
+                $groqRes = callJsonApi($groqUrl, $groqHeaders, $groqPayload, 60, 3);
+            } catch (Exception $ex) {
+                if ($ex->getCode() === 400) {
+                    unset($groqPayload['reasoning_effort']);
+                    $groqRes = callJsonApi($groqUrl, $groqHeaders, $groqPayload, 60, 3);
+                } else {
+                    throw $ex;
+                }
             }
-        } else {
-            throw new Exception("[Stage 2: Groq] " . $ex->getMessage());
+
+            $groqText = $groqRes['choices'][0]['message']['content'] ?? '';
+            if (!$groqText) {
+                throw new Exception("[Stage 2: Groq] Returned an empty response.");
+            }
+
+            $verifiedData = extractJsonObject($groqText);
+            $finalList    = $verifiedData['questions'] ?? [];
+            if (empty($finalList)) {
+                throw new Exception("[Stage 2: Groq] Did not return verified questions.");
+            }
+            break;
+        } catch (Exception $ex) {
+            $lastStage2Err = $ex;
+            if ($jsonAttempt < 2 && strpos($ex->getMessage(), 'Invalid JSON') !== false) {
+                usleep(800000);
+                continue;
+            }
+            throw new Exception(
+                strpos($ex->getMessage(), '[Stage 2') === 0 ? $ex->getMessage() : "[Stage 2: Groq] " . $ex->getMessage()
+            );
         }
     }
 
-    $groqText = $groqRes['choices'][0]['message']['content'] ?? '';
-    if (!$groqText) {
-        throw new Exception("[Stage 2: Groq] Returned an empty response.");
-    }
-
-    $verifiedData = extractJsonObject($groqText);
-    $finalList    = $verifiedData['questions'] ?? [];
     if (empty($finalList)) {
-        throw new Exception("[Stage 2: Groq] Did not return verified questions.");
+        throw $lastStage2Err ?: new Exception("[Stage 2: Groq] Verification failed.");
     }
     $groqTime = round(microtime(true) - $t2, 2);
 

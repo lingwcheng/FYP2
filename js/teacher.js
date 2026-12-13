@@ -245,6 +245,7 @@ closePinModalBtn.addEventListener("click", () => {
 function switchActiveView(viewId) {
     navItems.forEach((b) => b.classList.toggle("active", b.dataset.view === viewId));
     viewSections.forEach((s) => s.classList.toggle("active", s.id === viewId));
+    syncWorkflowBar(viewId);
     if (viewId === "view-analytics") {
         renderClassAnalytics();
     }
@@ -553,7 +554,8 @@ function renderApprovedBank(questions) {
             const isLocked = activeTestQuestionIds.has(q.id);
             const sourceLabel = getQuestionSource(q);
 
-            const tagBadges = (q.tags || [])
+                const tagBadges = (q.tags || [])
+                .filter((t) => !["Standard 6", "Mathematics", "Science"].includes(t))
                 .map((t) => {
                     let cls = "q-tag";
                     if (t === "Mathematics" || t === "Science") cls += " tag-sub";
@@ -740,7 +742,7 @@ function renderCart() {
 
     if (chosen.length === 0) {
         cartMixSummaryEl.style.display = "none";
-        cartListEl.innerHTML = '<div class="empty-bank" style="padding:18px;">Click "+ Add to Test", use Hybrid Auto-Pick above, or send questions from Dual-AI Generator.</div>';
+        cartListEl.innerHTML = '<div class="empty-bank" style="padding:36px 16px;">No questions selected yet. Click "+ Add to Test" in the bank or use Auto-Pick above.</div>';
         return;
     }
 
@@ -752,18 +754,45 @@ function renderCart() {
         else cCustom++;
     });
     cartMixSummaryEl.style.display = "block";
-    cartMixSummaryEl.textContent = `📊 Paper Mix: 🏛️ ${cSys} System Bank  •  👩‍🏫 ${cCustom} Custom  •  🤖 ${cAi} Dual-AI`;
+    cartMixSummaryEl.textContent = `📊 Paper Mix: 🏛️ ${cSys} System  •  👩‍🏫 ${cCustom} Custom  •  🤖 ${cAi} Dual-AI`;
 
     cartListEl.innerHTML = chosen
         .map((q, idx) => {
             const src = getQuestionSource(q);
-            const shortTag = src === "System Bank" ? "🏛️" : src === "Dual-AI" ? "🤖" : "👩‍🏫";
+            const srcBadge =
+                src === "Dual-AI"
+                    ? '<span class="q-tag tag-ai">✓ Dual-AI</span>'
+                    : src === "System Bank"
+                    ? '<span class="q-tag tag-system">🏛️ System</span>'
+                    : '<span class="q-tag tag-custom">👩‍🏫 Custom</span>';
+
+            const topicTags = (q.tags || [])
+                .filter((t) => !["Standard 6", "Mathematics", "Science", "Teacher Custom"].includes(t))
+                .slice(0, 2)
+                .map((t) => `<span class="q-tag">${escapeHtml(t)}</span>`)
+                .join("");
+
+            const optsHtml = (q.options || [])
+                .map((opt, i) => {
+                    const letter = ["A", "B", "C", "D"][i];
+                    const isCorrect = i === q.correctIndex;
+                    return `<li class="${isCorrect ? "correct-opt" : ""}">${letter}. ${escapeHtml(opt)}${isCorrect ? " ✓" : ""}</li>`;
+                })
+                .join("");
+
             return `
-                <div class="cart-item">
-                    <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                        <span>${shortTag}</span> <strong>Q${idx + 1}.</strong> ${escapeHtml(q.questionText)}
+                <div class="cart-review-card">
+                    <div class="cart-review-top">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span class="cart-q-num">Q${idx + 1}</span>
+                            ${srcBadge}
+                            ${topicTags}
+                        </div>
+                        <button type="button" class="btn-sm btn-danger" data-remove-cart="${q.id}">✕ Remove</button>
                     </div>
-                    <button class="btn-sm btn-danger" data-remove-cart="${q.id}">✕</button>
+                    <div class="q-text" style="margin-bottom:7px;">${escapeHtml(q.questionText)}</div>
+                    <ul class="q-options" style="margin-bottom:6px;">${optsHtml}</ul>
+                    ${q.explanation ? `<div class="q-explanation">💡 ${escapeHtml(q.explanation)}</div>` : ""}
                 </div>
             `;
         })
@@ -1279,7 +1308,7 @@ aiGenForm.addEventListener("submit", async (e) => {
         return;
     }
 
-    const BATCH_SIZE = 10;
+    const BATCH_SIZE = 5;
     const totalBatches = Math.ceil(totalCount / BATCH_SIZE);
     let totalSaved = 0;
 
@@ -1843,7 +1872,7 @@ function renderClassAnalytics() {
     });
 
     const gradedCount = filtered.filter((r) => Boolean(r.teacherPbd)).length;
-    kpiSubmissionsEl.textContent = filtered.length;
+    animateMetricValue(kpiSubmissionsEl, filtered.length, "");
     kpiGradedProgressEl.textContent = `${gradedCount} / ${filtered.length} graded by teacher`;
     tableCountPillEl.textContent = `${filtered.length} Records`;
 
@@ -1871,7 +1900,7 @@ function renderClassAnalytics() {
         filtered.reduce((sum, r) => sum + (Number(r.percentage) || 0), 0) / filtered.length
     );
     const avgRef = getSuggestedPbd(avgPct);
-    kpiAvgScoreEl.textContent = `${avgPct}%`;
+    animateMetricValue(kpiAvgScoreEl, avgPct, "%");
     kpiAvgPbdEl.textContent = `Class Avg Ref: ${avgRef.tp} (${avgRef.label})`;
 
     const subjectTags = KSSR_TAGS[subject] || [];
@@ -2007,7 +2036,7 @@ function renderClassAnalytics() {
 
             const pbdCellHtml = r.teacherPbd
                 ? `<span class="pbd-pill pbd-graded">✅ ${escapeHtml(r.teacherPbd)} • ${escapeHtml(getPbdLabel(r.teacherPbd))}</span>`
-                : `<span class="pbd-pill pbd-pending">⏳ Pending (Ref: ${refPbd.tp})</span>`;
+                : `<span class="pbd-pill pbd-pending">⏳ Pending (${refPbd.tp})</span>`;
             const isAntiCheatSubmit = r.submitReason === "anti_cheat" || (r.autoSubmitted && Number(r.tabSwitches) >= 3);
             const answeredNum = r.answeredCount ?? (r.reviewLog ? r.reviewLog.filter((x) => x.studentIndex !== null).length : r.totalQuestions);
             const stoppedQ = r.stoppedAtQuestion || answeredNum;
@@ -2039,7 +2068,7 @@ function renderClassAnalytics() {
                     <td style="color:#64748b; font-size:0.78rem;">${escapeHtml(dateStr)}</td>
                     <td>
                         <button type="button" class="btn-sm btn-add-q" data-inspect-id="${r.id}">
-                            ${r.teacherPbd ? "✏️ Edit Grade" : "🔍 Inspect & Grade"}
+                            ${r.teacherPbd ? "✏️ Edit" : "🔍 Grade"}
                         </button>
                     </td>
                 </tr>
@@ -2407,4 +2436,732 @@ clearDemoResultsBtn.addEventListener("click", async () => {
     } finally {
         clearDemoResultsBtn.disabled = false;
     }
+});
+
+// ================= 8. 界面升级联动：滑出抽屉 + Auto-Pick 弹窗 + 双标签 + 3步引导 + 数字动效 =================
+function animateMetricValue(el, targetNum, suffix = "") {
+    if (!el) return;
+    const end = Number(targetNum) || 0;
+    const duration = 420;
+    const startTime = performance.now();
+
+    function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(eased * end);
+        el.textContent = `${current}${suffix}`;
+        if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+}
+
+function syncWorkflowBar(viewId) {
+    const steps = document.querySelectorAll(".wf-step");
+    steps.forEach((btn) => {
+        const stepNum = btn.dataset.wfStep;
+        const isActive =
+            (stepNum === "1" && (viewId === "view-bank" || viewId === "view-ai-gen" || viewId === "view-custom")) ||
+            (stepNum === "3" && viewId === "view-analytics");
+        btn.classList.toggle("active", isActive);
+    });
+}
+
+// 题库页内部双标签切换 (Cloud Question Bank | Published PINs)
+function switchBankTab(tabName) {
+    const tabsWrap = document.getElementById("bank-tabs-bar");
+    tabsWrap?.querySelectorAll(".bank-tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.bankTab === tabName);
+    });
+    document.getElementById("bank-pane-list")?.classList.toggle("active", tabName === "list");
+    document.getElementById("bank-pane-pins")?.classList.toggle("active", tabName === "pins");
+}
+
+document.getElementById("bank-tabs-bar")?.addEventListener("click", (e) => {
+    const tab = e.target.closest(".bank-tab");
+    if (!tab) return;
+    switchBankTab(tab.dataset.bankTab);
+});
+
+// 顶部 3 步引导条点击跳转
+document.querySelectorAll(".wf-step").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const target = btn.dataset.wfTarget;
+        if (target === "pins") {
+            switchActiveView("view-bank");
+            switchBankTab("pins");
+            document.querySelectorAll(".wf-step").forEach((s) => s.classList.toggle("active", s.dataset.wfStep === "2"));
+        } else if (target === "view-bank") {
+            switchActiveView("view-bank");
+            switchBankTab("list");
+        } else if (target) {
+            switchActiveView(target);
+        }
+    });
+});
+
+document.getElementById("hide-workflow-btn")?.addEventListener("click", () => {
+    document.getElementById("workflow-guide-bar")?.classList.add("hidden");
+});
+
+// 右侧滑出试卷抽屉 (Slide-over Drawer) 开关
+const paperDrawerOverlay = document.getElementById("paper-drawer-overlay");
+const openPaperDrawerBtn = document.getElementById("open-paper-drawer-btn");
+const closePaperDrawerBtn = document.getElementById("close-paper-drawer-btn");
+
+function openPaperDrawer() {
+    paperDrawerOverlay?.classList.add("open");
+}
+
+function closePaperDrawer() {
+    paperDrawerOverlay?.classList.remove("open");
+}
+
+openPaperDrawerBtn?.addEventListener("click", openPaperDrawer);
+closePaperDrawerBtn?.addEventListener("click", closePaperDrawer);
+paperDrawerOverlay?.addEventListener("click", (e) => {
+    if (e.target === paperDrawerOverlay) closePaperDrawer();
+});
+
+// Auto-Pick 弹窗开关
+const autopickModal = document.getElementById("autopick-modal");
+const openAutopickBtn = document.getElementById("open-autopick-btn");
+const closeAutopickModalBtn = document.getElementById("close-autopick-modal-btn");
+
+openAutopickBtn?.addEventListener("click", () => autopickModal?.classList.add("show"));
+document.getElementById("drawer-autopick-shortcut")?.addEventListener("click", () => {
+    closePaperDrawer();
+    autopickModal?.classList.add("show");
+});
+closeAutopickModalBtn?.addEventListener("click", () => autopickModal?.classList.remove("show"));
+autopickModal?.addEventListener("click", (e) => {
+    if (e.target === autopickModal) autopickModal.classList.remove("show");
+});
+
+// Auto-Pick 抽题成功后自动关闭弹窗并滑出试卷抽屉，方便直接填标题出 PIN
+let cartCountBeforeAutoPick = 0;
+autopickBtn?.addEventListener("pointerdown", () => {
+    cartCountBeforeAutoPick = selectedCartIds.size;
+});
+autopickBtn?.addEventListener("click", () => {
+    if (selectedCartIds.size > cartCountBeforeAutoPick) {
+        autopickModal?.classList.remove("show");
+        openPaperDrawer();
+    }
+});
+
+// 按 Esc 键顺手关抽屉或 Auto-Pick 弹窗
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        closePaperDrawer();
+        autopickModal?.classList.remove("show");
+    }
+});
+
+// 自动同步右上角 Test Paper 数量角标（带跳动微动效）
+const drawerCartBadgeEl = document.getElementById("drawer-cart-badge");
+if (cartCountEl && drawerCartBadgeEl) {
+    const syncCartBadge = () => {
+        const num = parseInt(cartCountEl.textContent, 10) || 0;
+        drawerCartBadgeEl.textContent = num;
+        if (openPaperDrawerBtn) {
+            openPaperDrawerBtn.classList.remove("badge-pop");
+            void openPaperDrawerBtn.offsetWidth;
+            openPaperDrawerBtn.classList.add("badge-pop");
+        }
+    };
+    new MutationObserver(syncCartBadge).observe(cartCountEl, { childList: true, characterData: true, subtree: true });
+}
+
+// 自动同步 Published PINs 标签上的数量
+const publishedPinsCountEl = document.getElementById("published-pins-count");
+if (publishedTestsListEl && publishedPinsCountEl) {
+    const syncPinsCount = () => {
+        publishedPinsCountEl.textContent = publishedTestsListEl.querySelectorAll(".pin-card").length;
+    };
+    new MutationObserver(syncPinsCount).observe(publishedTestsListEl, { childList: true, subtree: true });
+}
+
+// 弹出 PIN 成功框时自动收起滑出抽屉
+if (pinModal) {
+    new MutationObserver(() => {
+        if (pinModal.classList.contains("show")) closePaperDrawer();
+    }).observe(pinModal, { attributes: true, attributeFilter: ["class"] });
+}
+
+// 点完 Tools 下拉菜单里的按钮后自动收起菜单
+const bankToolsDropdown = document.getElementById("bank-tools-dropdown");
+bankToolsDropdown?.querySelectorAll(".dropdown-item").forEach((item) => {
+    item.addEventListener("click", () => bankToolsDropdown.removeAttribute("open"));
+});
+
+// 科目分段胶囊 (Mathematics | Science) 与原 select 同步
+const subjectPillWrap = document.getElementById("analytics-subject-pills");
+subjectPillWrap?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    const chosenSub = btn.dataset.subjectTab;
+    subjectPillWrap.querySelectorAll(".seg-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+    });
+    if (analyticsSubjectFilterEl && analyticsSubjectFilterEl.value !== chosenSub) {
+        analyticsSubjectFilterEl.value = chosenSub;
+        analyticsSubjectFilterEl.dispatchEvent(new Event("change"));
+    }
+});
+
+// 右侧诊断面板标签页切换 (Radar | All Topics)
+const diagTabWrap = document.getElementById("diag-panel-tabs");
+diagTabWrap?.addEventListener("click", (e) => {
+    const tab = e.target.closest(".panel-tab");
+    if (!tab) return;
+    const mode = tab.dataset.diagTab;
+
+    diagTabWrap.querySelectorAll(".panel-tab").forEach((t) => t.classList.toggle("active", t === tab));
+    document.getElementById("diag-pane-radar")?.classList.toggle("active", mode === "radar");
+    document.getElementById("diag-pane-topics")?.classList.toggle("active", mode === "topics");
+
+    if (mode === "radar" && radarChartInstance) {
+        requestAnimationFrame(() => radarChartInstance.resize());
+    }
+});
+
+// 点完 Demo Tools 下拉菜单中的按钮后自动收起菜单
+const analyticsToolsDropdown = document.getElementById("analytics-tools-dropdown");
+analyticsToolsDropdown?.querySelectorAll(".dropdown-item").forEach((item) => {
+    item.addEventListener("click", () => analyticsToolsDropdown.removeAttribute("open"));
+});
+
+// ================= 9. Dual-AI 弹窗联动 & Custom Question 实时预览 =================
+const aiConfigModal = document.getElementById("ai-config-modal");
+const aiPublishModal = document.getElementById("ai-publish-modal");
+
+document.getElementById("open-ai-config-btn")?.addEventListener("click", () => aiConfigModal?.classList.add("show"));
+document.getElementById("close-ai-config-btn")?.addEventListener("click", () => aiConfigModal?.classList.remove("show"));
+aiConfigModal?.addEventListener("click", (e) => {
+    if (e.target === aiConfigModal) aiConfigModal.classList.remove("show");
+});
+
+document.getElementById("open-ai-publish-btn")?.addEventListener("click", () => aiPublishModal?.classList.add("show"));
+document.getElementById("close-ai-publish-btn")?.addEventListener("click", () => aiPublishModal?.classList.remove("show"));
+aiPublishModal?.addEventListener("click", (e) => {
+    if (e.target === aiPublishModal) aiPublishModal.classList.remove("show");
+});
+
+// 同步 Dual-AI 右上角按钮上的勾选数量角标
+const aiSelectedBadgeEl = document.getElementById("ai-selected-badge");
+if (aiSelectedCountEl && aiSelectedBadgeEl) {
+    const syncAiBadge = () => {
+        aiSelectedBadgeEl.textContent = aiSelectedCountEl.textContent || "0";
+    };
+    new MutationObserver(syncAiBadge).observe(aiSelectedCountEl, { childList: true, characterData: true, subtree: true });
+}
+
+// 生成完成或发布完成后自动收起对应弹窗
+if (aiGenBtn) {
+    new MutationObserver(() => {
+        if (!aiGenBtn.disabled && aiConfigModal?.classList.contains("show")) {
+            aiConfigModal.classList.remove("show");
+        }
+    }).observe(aiGenBtn, { attributes: true, attributeFilter: ["disabled"] });
+}
+
+[approveAddCartBtn, approveAndPublishBtn, approveOnlyBtn].forEach((btn) => {
+    btn?.addEventListener("click", () => {
+        setTimeout(() => aiPublishModal?.classList.remove("show"), 300);
+    });
+});
+
+// Custom Question 实时预览联动
+function updateCustomLivePreview() {
+    const prevSub = document.getElementById("prev-subject");
+    const prevDiff = document.getElementById("prev-diff");
+    const prevQ = document.getElementById("prev-question");
+    const prevExp = document.getElementById("prev-exp");
+    if (!prevQ) return;
+
+    prevSub.textContent = document.getElementById("q-subject")?.value || "Mathematics";
+    prevDiff.textContent = document.getElementById("q-difficulty")?.value || "Medium";
+
+    const qTextVal = document.getElementById("q-text")?.value.trim();
+    prevQ.textContent = qTextVal || "Your question text will appear here as you type...";
+
+    const correctIdx = parseInt(document.getElementById("q-correct")?.value || "0", 10);
+    ["opt-A", "opt-B", "opt-C", "opt-D"].forEach((id, idx) => {
+        const optEl = document.getElementById(`prev-opt-${idx}`);
+        if (!optEl) return;
+        const val = document.getElementById(id)?.value.trim();
+        const letters = ["Option A", "Option B", "Option C", "Option D"];
+        optEl.querySelector(".opt-val").textContent = val || letters[idx];
+        optEl.classList.toggle("is-correct", idx === correctIdx);
+    });
+
+    const expVal = document.getElementById("q-explanation")?.value.trim();
+    prevExp.textContent = expVal || "Students will see your step-by-step explanation after submitting.";
+}
+
+["q-subject", "q-difficulty", "q-text", "opt-A", "opt-B", "opt-C", "opt-D", "q-correct", "q-explanation"].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.addEventListener("input", updateCustomLivePreview);
+    el?.addEventListener("change", updateCustomLivePreview);
+});
+createForm?.addEventListener("reset", () => setTimeout(updateCustomLivePreview, 50));
+updateCustomLivePreview();
+
+// ================= 10. 系统设置 (EN/BM 双语 + 深浅/系统主题 + PDF 抬头) & 一键导出 A4 PDF =================
+const SETTINGS_KEY = "edusphere_teacher_settings";
+let teacherSettings = {
+    lang: "en",
+    theme: "light",
+    showGuide: true,
+    schoolName: "EduSphere Primary STEM School",
+    deptName: "KSSR Standard 6 Diagnostic & PBD Assessment Unit"
+};
+
+try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+    if (saved) teacherSettings = { ...teacherSettings, ...saved };
+} catch {}
+
+// EN / BM 双语词典（覆盖导航、标题、按钮与核心标签）
+const I18N_MAP = {
+    en: {
+        navBank: "Question Bank & Build",
+        navAi: "Dual-AI Generator",
+        navCustom: "Custom Question",
+        navAnalytics: "Class Analytics",
+        settingsBtn: "⚙️ Settings",
+        logoutBtn: "Sign Out",
+        wfLabel: "Quick Guide",
+        wf1: "Build or AI Generate Test",
+        wf2: "Share 6-Digit PIN",
+        wf3: "Diagnose & PBD Grade",
+        bankTitle: "Question Bank & Assessment Builder",
+        aiTitle: "Dual-AI Test Generator & Teacher Review",
+        customTitle: "Create Teacher Custom Question",
+        analyticsTitle: "Class Diagnostic & PBD Grading",
+        exportClassPdf: "📄 Export Class PDF",
+        exportStudentPdf: "📄 Export PDF",
+        tableTitle: "🎓 Student PBD Grading Table",
+        diagTitle: "Class Diagnostic Overview",
+        kpiSub: "Submissions Analyzed",
+        kpiAvg: "Class Average",
+        kpiWeak: "Weakest KSSR Topic",
+        kpiStrong: "Strongest KSSR Topic"
+    },
+    bm: {
+        navBank: "Bank Soalan & Bina Ujian",
+        navAi: "Penjana Dual-AI",
+        navCustom: "Soalan Tersuai Guru",
+        navAnalytics: "Analisis Kelas & PBD",
+        settingsBtn: "⚙️ Tetapan",
+        logoutBtn: "Log Keluar",
+        wfLabel: "Panduan Ringkas",
+        wf1: "Bina / Jana Soalan AI",
+        wf2: "Kongsi PIN 6-Digit",
+        wf3: "Diagnosis & Tahap PBD",
+        bankTitle: "Bank Soalan & Pembina Penilaian",
+        aiTitle: "Penjana Ujian Dual-AI & Semakan Guru",
+        customTitle: "Cipta Soalan Tersuai Guru",
+        analyticsTitle: "Diagnosis Kelas & Penilaian PBD",
+        exportClassPdf: "📄 Eksport PDF Kelas",
+        exportStudentPdf: "📄 Eksport PDF",
+        tableTitle: "🎓 Rekod & Penilaian PBD Murid",
+        diagTitle: "Ringkasan Diagnosis Kelas",
+        kpiSub: "Penyerahan Dianalisis",
+        kpiAvg: "Purata Kelas",
+        kpiWeak: "Topik KSSR Terlemah",
+        kpiStrong: "Topik KSSR Terbaik"
+    }
+};
+
+function applyThemeSetting(mode) {
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = mode === "dark" || (mode === "system" && prefersDark);
+    document.body.classList.toggle("theme-dark", isDark);
+}
+
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (teacherSettings.theme === "system") applyThemeSetting("system");
+});
+
+function applyLanguageSetting(lang) {
+    const t = I18N_MAP[lang] || I18N_MAP.en;
+    const setNav = (view, icon, text) => {
+        const el = document.querySelector(`.nav-item[data-view="${view}"] .nav-text`);
+        if (el) el.innerHTML = `<span class="nav-icon">${icon}</span> ${text}`;
+    };
+    setNav("view-bank", "📚", t.navBank);
+    setNav("view-ai-gen", "✨", t.navAi);
+    setNav("view-custom", "✏️", t.navCustom);
+    setNav("view-analytics", "📊", t.navAnalytics);
+
+    const setText = (sel, txt) => {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = txt;
+    };
+    setText("#open-settings-btn", t.settingsBtn);
+    setText("#logout-btn", t.logoutBtn);
+    setText(".workflow-label span:last-child", t.wfLabel);
+    setText('#view-bank h1', t.bankTitle);
+    setText('#view-ai-gen h1', t.aiTitle);
+    setText('#view-custom h1', t.customTitle);
+    setText('#view-analytics h1', t.analyticsTitle);
+    setText("#export-class-pdf-btn", t.exportClassPdf);
+    setText("#export-student-pdf-btn", t.exportStudentPdf);
+    setText(".split-table-card .card-title", t.tableTitle);
+    setText(".split-diag-card .card-title", t.diagTitle);
+
+    const wfSteps = document.querySelectorAll(".wf-step");
+    if (wfSteps[0]) wfSteps[0].innerHTML = `<span class="wf-num">1</span> ${t.wf1}`;
+    if (wfSteps[1]) wfSteps[1].innerHTML = `<span class="wf-num">2</span> ${t.wf2}`;
+    if (wfSteps[2]) wfSteps[2].innerHTML = `<span class="wf-num">3</span> ${t.wf3}`;
+
+    const kpiLabels = document.querySelectorAll("#view-analytics .kpi-label");
+    if (kpiLabels[0]) kpiLabels[0].textContent = t.kpiSub;
+    if (kpiLabels[1]) kpiLabels[1].textContent = t.kpiAvg;
+    if (kpiLabels[2]) kpiLabels[2].textContent = t.kpiWeak;
+    if (kpiLabels[3]) kpiLabels[3].textContent = t.kpiStrong;
+}
+
+function applyAllSettings() {
+    applyThemeSetting(teacherSettings.theme);
+    applyLanguageSetting(teacherSettings.lang);
+    document.getElementById("workflow-guide-bar")?.classList.toggle("hidden", !teacherSettings.showGuide);
+}
+
+// Settings 弹窗交互
+const settingsModal = document.getElementById("settings-modal");
+let draftLang = teacherSettings.lang;
+let draftTheme = teacherSettings.theme;
+
+function syncSettingsModalUI() {
+    draftLang = teacherSettings.lang;
+    draftTheme = teacherSettings.theme;
+    document.querySelectorAll("#setting-lang-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lang === draftLang);
+    });
+    document.querySelectorAll("#setting-theme-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.theme === draftTheme);
+    });
+    const guideChk = document.getElementById("setting-show-guide");
+    if (guideChk) guideChk.checked = Boolean(teacherSettings.showGuide);
+    const schoolIn = document.getElementById("setting-school-name");
+    if (schoolIn) schoolIn.value = teacherSettings.schoolName || "";
+    const deptIn = document.getElementById("setting-dept-name");
+    if (deptIn) deptIn.value = teacherSettings.deptName || "";
+}
+
+document.getElementById("open-settings-btn")?.addEventListener("click", () => {
+    syncSettingsModalUI();
+    settingsModal?.classList.add("show");
+});
+document.getElementById("close-settings-btn")?.addEventListener("click", () => settingsModal?.classList.remove("show"));
+settingsModal?.addEventListener("click", (e) => {
+    if (e.target === settingsModal) settingsModal.classList.remove("show");
+});
+
+document.getElementById("setting-lang-group")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    draftLang = btn.dataset.lang;
+    document.querySelectorAll("#setting-lang-group .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+});
+
+document.getElementById("setting-theme-group")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    draftTheme = btn.dataset.theme;
+    document.querySelectorAll("#setting-theme-group .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    applyThemeSetting(draftTheme);
+});
+
+document.getElementById("save-settings-btn")?.addEventListener("click", () => {
+    teacherSettings = {
+        lang: draftLang,
+        theme: draftTheme,
+        showGuide: Boolean(document.getElementById("setting-show-guide")?.checked),
+        schoolName: document.getElementById("setting-school-name")?.value.trim() || "EduSphere Primary STEM School",
+        deptName: document.getElementById("setting-dept-name")?.value.trim() || "KSSR Standard 6 Diagnostic & PBD Assessment Unit"
+    };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(teacherSettings));
+    applyAllSettings();
+    settingsModal?.classList.remove("show");
+});
+
+// 点顶部引导条的 ✕ 时同步更新设置状态
+document.getElementById("hide-workflow-btn")?.addEventListener("click", () => {
+    teacherSettings.showGuide = false;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(teacherSettings));
+});
+
+// 初始化应用保存的设置
+applyAllSettings();
+
+// -------------------- 一键导出 A4 PDF 通用打印引擎 --------------------
+function openPrintReportWindow(docTitle, bodyHtml) {
+    const win = window.open("", "_blank", "width=960,height=840");
+    if (!win) {
+        alert("⚠️ Please allow pop-ups in your browser to export the PDF report.");
+        return;
+    }
+    const printedAt = new Date().toLocaleString("en-MY", {
+        day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+    });
+    win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(docTitle)}</title>
+<style>
+    @page { size: A4; margin: 12mm; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; font-size: 11.5px; line-height: 1.45; }
+    .a4-sheet { max-width: 820px; margin: 20px auto; background: #ffffff; padding: 26px 30px; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); }
+    @media print {
+        body { background: #ffffff; }
+        .a4-sheet { max-width: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+    }
+    .pdf-header { border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .school-name { font-size: 17px; font-weight: 700; color: #0f172a; }
+    .dept-name { font-size: 11px; color: #475569; margin-top: 2px; }
+    .doc-badge { font-size: 10.5px; font-weight: 700; color: #4338ca; background: #eef2ff; border: 1px solid #c7d2fe; padding: 4px 10px; border-radius: 99px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 13px; margin-bottom: 14px; font-size: 11px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; background: #ffffff; }
+    .kpi-box.alert { background: #fef2f2; border-color: #fecaca; }
+    .kpi-box.good { background: #ecfdf5; border-color: #a7f3d0; }
+    .kpi-t { font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px; }
+    .kpi-v { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .kpi-s { font-size: 10px; color: #64748b; margin-top: 1px; }
+    .section-title { font-size: 12.5px; font-weight: 700; color: #0f172a; margin: 14px 0 8px; border-left: 3.5px solid #4f46e5; padding-left: 8px; }
+    .diag-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; align-items: start; margin-bottom: 12px; }
+    .radar-box { text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #ffffff; }
+    .radar-box img { max-width: 100%; max-height: 235px; height: auto; }
+    .bar-row { margin-bottom: 7px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; margin-bottom: 3px; }
+    .bar-bg { width: 100%; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .bar-fg { height: 100%; border-radius: 99px; }
+    .tp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tp-cell { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 6px; text-align: center; background: #f8fafc; }
+    .tp-cell.has-val { background: #eef2ff; border-color: #a5b4fc; }
+    .tp-name { font-size: 10px; font-weight: 700; color: #475569; }
+    .tp-cnt { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .action-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 13px; margin-bottom: 12px; font-size: 11px; color: #78350f; }
+    .action-box strong { color: #92400e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #1e293b; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+    .pill-good { background: #dcfce7; color: #166534; }
+    .pill-warn { background: #fef3c7; color: #92400e; }
+    .pill-bad { background: #fee2e2; color: #991b1b; }
+    .pbd-box { background: #ecfdf5; border: 1.5px solid #6ee7b7; border-radius: 8px; padding: 11px 14px; margin-top: 12px; }
+    .weak { color: #dc2626; font-weight: 700; }
+    .good { color: #059669; font-weight: 700; }
+    .footer-sign { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 10.5px; color: #475569; page-break-inside: avoid; }
+    .sign-line { border-top: 1px solid #64748b; width: 210px; padding-top: 4px; text-align: center; }
+</style>
+</head>
+<body>
+    <div class="a4-sheet">
+        <div class="pdf-header">
+            <div>
+                <div class="school-name">${escapeHtml(teacherSettings.schoolName)}</div>
+                <div class="dept-name">${escapeHtml(teacherSettings.deptName)}</div>
+            </div>
+            <div class="doc-badge">KSSR PBD Diagnostic Report</div>
+        </div>
+        ${bodyHtml}
+        <div class="footer-sign">
+            <div>Generated via EduSphere • ${escapeHtml(printedAt)}</div>
+            <div class="sign-line">Teacher Signature (${escapeHtml(currentUserProfile?.name || "Teacher")})</div>
+        </div>
+    </div>
+    <script>window.onload = () => { setTimeout(() => { window.print(); }, 300); };<\/script>
+</body>
+</html>`);
+    win.document.close();
+}
+
+// 入口 A：导出单个学生 PBD 个人诊断报告（含雷达图）
+document.getElementById("export-student-pdf-btn")?.addEventListener("click", () => {
+    const rec = allResultsCache.find((r) => r.id === activeEvalResultId);
+    if (!rec) return;
+
+    const pct = Math.round(Number(rec.percentage) || 0);
+    const refPbd = getSuggestedPbd(pct);
+    const finalTp = selectedEvalTp || rec.teacherPbd || `${refPbd.tp} (System Ref)`;
+    const remark = evalTeacherRemarkEl?.value.trim() || rec.teacherRemark || "Keep up the consistent effort and review weaker KSSR topics.";
+    const radarImgUrl = studentRadarCanvasEl ? studentRadarCanvasEl.toDataURL("image/png") : "";
+
+    const tagRows = Object.entries(rec.tagScores || {})
+        .filter(([, s]) => (Number(s.total) || 0) > 0)
+        .map(([tag, s]) => {
+            const p = Math.round((s.correct / s.total) * 100);
+            const clsAvg = currentClassAvgByTag[tag] !== undefined ? `${currentClassAvgByTag[tag]}%` : "—";
+            const status = p < 65 ? '<span class="weak">Needs Focus</span>' : p >= 80 ? '<span class="good">Mastered</span>' : "Developing";
+            return `<tr><td>${escapeHtml(tag)}</td><td>${s.correct}/${s.total}</td><td><strong>${p}%</strong></td><td>${clsAvg}</td><td>${status}</td></tr>`;
+        })
+        .join("");
+
+    const bodyHtml = `
+        <div class="meta-grid">
+            <div class="meta-item"><strong>Student Name:</strong> ${escapeHtml(rec.studentName || "Student")}</div>
+            <div class="meta-item"><strong>Class:</strong> ${escapeHtml(rec.studentClass || "Standard 6")}</div>
+            <div class="meta-item"><strong>Assessment:</strong> ${escapeHtml(rec.testTitle || "Diagnostic Test")} (#${escapeHtml(rec.pin || "N/A")})</div>
+            <div class="meta-item"><strong>Subject & Score:</strong> ${escapeHtml(rec.subject)} — <strong>${rec.score ?? 0}/${rec.totalQuestions ?? 0} (${pct}%)</strong></div>
+        </div>
+        ${radarImgUrl ? `<div class="section-title">Individual Competency Radar (Student vs. Class Average)</div><div class="radar-box"><img src="${radarImgUrl}" alt="Student Radar Chart"></div>` : ""}
+        <div class="section-title">KSSR Topic Mastery Breakdown</div>
+        <table>
+            <thead><tr><th>KSSR Topic</th><th>Correct</th><th>Accuracy</th><th>Class Avg</th><th>Status</th></tr></thead>
+            <tbody>${tagRows || '<tr><td colspan="5">No topic breakdown recorded.</td></tr>'}</tbody>
+        </table>
+        <div class="pbd-box">
+            <div style="font-size:13px; font-weight:700; color:#065f46; margin-bottom:4px;">
+                Official PBD Tahap Penguasaan: ${escapeHtml(finalTp)} ${getPbdLabel(finalTp) ? `(${escapeHtml(getPbdLabel(finalTp))})` : ""}
+            </div>
+            <div><strong>Teacher Remark:</strong> ${escapeHtml(remark)}</div>
+        </div>
+    `;
+    openPrintReportWindow(`PBD_Report_${rec.studentName || "Student"}`, bodyHtml);
+});
+
+// 入口 B：导出当前筛选结果（班级 / 单次测验）的完整诊断分析报告 PDF
+document.getElementById("export-class-pdf-btn")?.addEventListener("click", () => {
+    const subject = analyticsSubjectFilterEl.value;
+    const selectedClass = analyticsClassFilterEl?.value || "ALL";
+    const selectedTestKey = analyticsTestFilterEl.value;
+    const selectedTestLabel = analyticsTestFilterEl.options[analyticsTestFilterEl.selectedIndex]?.text || "All Assessments";
+
+    const filtered = allResultsCache.filter((r) => {
+        if (r.subject !== subject) return false;
+        if (selectedClass !== "ALL" && (r.studentClass || "Unassigned") !== selectedClass) return false;
+        if (selectedTestKey !== "ALL" && (r.pin || r.testTitle || "General") !== selectedTestKey) return false;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        alert("⚠️ No student records in the current filter to export.");
+        return;
+    }
+
+    const totalStudents = filtered.length;
+    const avgPct = Math.round(filtered.reduce((s, r) => s + (Number(r.percentage) || 0), 0) / totalStudents);
+    const passCount = filtered.filter((r) => (Number(r.percentage) || 0) >= 50).length;
+    const passRate = Math.round((passCount / totalStudents) * 100);
+    const needHelpList = filtered.filter((r) => (Number(r.percentage) || 0) < 60);
+
+    // 1. 统计 PBD 等级分布 (TP 1 - TP 6)
+    const tpCounts = { "TP 1": 0, "TP 2": 0, "TP 3": 0, "TP 4": 0, "TP 5": 0, "TP 6": 0 };
+    filtered.forEach((r) => {
+        const tp = r.teacherPbd || getSuggestedPbd(Math.round(Number(r.percentage) || 0)).tp;
+        if (tpCounts[tp] !== undefined) tpCounts[tp]++;
+    });
+    const tpGridHtml = Object.entries(tpCounts)
+        .map(([tp, cnt]) => `<div class="tp-cell ${cnt > 0 ? "has-val" : ""}"><div class="tp-name">${tp}</div><div class="tp-cnt">${cnt}</div></div>`)
+        .join("");
+
+    // 2. 统计各 KSSR 单元全班掌握率（由低到高排序）
+    const tagAgg = {};
+    filtered.forEach((r) => {
+        Object.entries(r.tagScores || {}).forEach(([tag, st]) => {
+            if (!tagAgg[tag]) tagAgg[tag] = { correct: 0, total: 0 };
+            tagAgg[tag].correct += Number(st.correct) || 0;
+            tagAgg[tag].total += Number(st.total) || 0;
+        });
+    });
+    const topicStats = Object.entries(tagAgg)
+        .filter(([, s]) => s.total > 0)
+        .map(([tag, s]) => ({ tag, correct: s.correct, total: s.total, pct: Math.round((s.correct / s.total) * 100) }))
+        .sort((a, b) => a.pct - b.pct);
+
+    const topicBarsHtml = topicStats
+        .map((t) => {
+            const color = t.pct < 65 ? "#dc2626" : t.pct >= 80 ? "#059669" : "#d97706";
+            return `
+                <div class="bar-row">
+                    <div class="bar-head">
+                        <span>${t.pct < 65 ? "⚠️ " : ""}${escapeHtml(t.tag)}</span>
+                        <span style="color:${color};">${t.pct}% (${t.correct}/${t.total})</span>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fg" style="width:${t.pct}%; background:${color};"></div></div>
+                </div>`;
+        })
+        .join("");
+
+    // 抓取当前全班雷达图图片
+    const classRadarImg = radarCanvasEl && radarCanvasEl.style.display !== "none" ? radarCanvasEl.toDataURL("image/png") : "";
+
+    // 3. 教学行动建议与补习预警名单
+    const priorityTopics = topicStats.filter((t) => t.pct < 65).slice(0, 3).map((t) => `${t.tag} (${t.pct}%)`);
+    const helpNames = needHelpList.map((r) => `${r.studentName || "Student"} (${Math.round(Number(r.percentage) || 0)}%)`);
+    const actionBoxHtml = `
+        <div class="action-box">
+            <div><strong>🎯 Priority Topics to Re-teach (&lt; 65%):</strong> ${priorityTopics.length ? escapeHtml(priorityTopics.join(", ")) : "None — all tested topics are above 65%!"}</div>
+            <div style="margin-top:4px;"><strong>🚨 Students Requiring Remedial Support (&lt; 60%):</strong> ${helpNames.length ? escapeHtml(helpNames.join(", ")) : "None — all students scored 60% and above."}</div>
+        </div>`;
+
+    // 4. 学生明细表（按分数从低到高排，方便老师优先关注需要帮扶的学生）
+    const sortedStudents = [...filtered].sort((a, b) => (Number(a.percentage) || 0) - (Number(b.percentage) || 0));
+    const rowsHtml = sortedStudents
+        .map((r, idx) => {
+            const pct = Math.round(Number(r.percentage) || 0);
+            const ref = getSuggestedPbd(pct);
+            const scoreCls = pct < 50 ? "pill-bad" : pct >= 80 ? "pill-good" : "pill-warn";
+            const entries = Object.entries(r.tagScores || {}).filter(([, s]) => (s.total || 0) > 0);
+            let weakest = "—";
+            if (entries.length) {
+                entries.sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total);
+                weakest = `${entries[0][0]} (${Math.round((entries[0][1].correct / entries[0][1].total) * 100)}%)`;
+            }
+            const pbdHtml = r.teacherPbd
+                ? `<span class="pill pill-good">${escapeHtml(r.teacherPbd)}</span>`
+                : `<span class="pill pill-warn">Ref: ${ref.tp}</span>`;
+
+            return `<tr>
+                <td>${idx + 1}</td>
+                <td><strong>${escapeHtml(r.studentName || "Student")}</strong></td>
+                <td><span class="pill ${scoreCls}">${r.score ?? 0}/${r.totalQuestions ?? 0} (${pct}%)</span></td>
+                <td class="weak">${escapeHtml(weakest)}</td>
+                <td>${pbdHtml}</td>
+            </tr>`;
+        })
+        .join("");
+
+    const bodyHtml = `
+        <div class="meta-grid">
+            <div><strong>Subject:</strong> ${escapeHtml(subject)} (Standard 6 KSSR)</div>
+            <div><strong>Class:</strong> ${selectedClass === "ALL" ? "All Classes" : "Class " + escapeHtml(selectedClass)}</div>
+            <div><strong>Assessment:</strong> ${escapeHtml(selectedTestLabel)}</div>
+            <div><strong>Class Avg Ref Band:</strong> ${getSuggestedPbd(avgPct).tp} (${getSuggestedPbd(avgPct).label})</div>
+        </div>
+
+        <div class="kpi-strip">
+            <div class="kpi-box"><div class="kpi-t">Students Tested</div><div class="kpi-v">${totalStudents}</div><div class="kpi-s">Records analyzed</div></div>
+            <div class="kpi-box"><div class="kpi-t">Class Average</div><div class="kpi-v">${avgPct}%</div><div class="kpi-s">Ref: ${getSuggestedPbd(avgPct).tp}</div></div>
+            <div class="kpi-box good"><div class="kpi-t">Pass Rate (≥50%)</div><div class="kpi-v" style="color:#059669;">${passRate}%</div><div class="kpi-s">${passCount}/${totalStudents} passed</div></div>
+            <div class="kpi-box alert"><div class="kpi-t">Need Support (&lt;60%)</div><div class="kpi-v" style="color:#dc2626;">${needHelpList.length}</div><div class="kpi-s">Remedial priority</div></div>
+        </div>
+
+        <div class="section-title">1. Class Competency Overview (Radar & KSSR Topic Mastery)</div>
+        <div class="diag-grid">
+            <div class="radar-box">
+                <div style="font-size:10.5px; font-weight:700; color:#475569; margin-bottom:4px;">Class Average Radar</div>
+                ${classRadarImg ? `<img src="${classRadarImg}" alt="Class Radar">` : '<div style="padding:30px; color:#94a3b8;">Radar chart unavailable</div>'}
+            </div>
+            <div>${topicBarsHtml || '<div style="color:#94a3b8;">No topic breakdown available.</div>'}</div>
+        </div>
+
+        <div class="section-title">2. PBD Band Distribution (TP 1 – TP 6) & Teaching Action Plan</div>
+        <div class="tp-grid">${tpGridHtml}</div>
+        ${actionBoxHtml}
+
+        <div class="section-title">3. Student Performance Roster (Sorted: Lowest to Highest)</div>
+        <table>
+            <thead><tr><th style="width:32px;">#</th><th>Student Name</th><th style="width:110px;">Score</th><th>Weakest KSSR Topic</th><th style="width:95px;">PBD Band</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+        </table>
+    `;
+    openPrintReportWindow(`Class_Diagnostic_Report_${subject}`, bodyHtml);
 });
