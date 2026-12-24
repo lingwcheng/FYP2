@@ -2529,3 +2529,264 @@ body.theme-dark .q-text,
 body.theme-dark .kpi-value {
     color: #f8fafc !important;
 }
+
+/* ==================== 方案 A+B 个人诊断弹窗 & 方案 C 全班热力矩阵 ==================== */
+.analytics-view-switch {
+    margin-left: auto;
+}
+
+.eval-radar-panel {
+    background: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+}
+
+.eval-radar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.eval-diag-summary {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid var(--border-subtle);
+    font-size: 0.77rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.eval-pbd-box {
+    background: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 15px 16px;
+}
+
+.remedial-priority-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+
+.remedial-priority-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #b91c1c;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.other-chapters-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 6px 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.theme-sub-badge {
+    display: inline-block;
+    font-size: 0.67rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: #eef2ff;
+    color: #4338ca;
+    margin-left: 5px;
+}
+
+/* 方案 C：热力矩阵表 */
+.heatmap-card {
+    padding: 20px 22px;
+}
+
+.heatmap-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.hm-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.hm-legend-pill {
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.heatmap-scroll-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+}
+
+.heatmap-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+}
+
+.heatmap-table th,
+.heatmap-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.heatmap-table thead th {
+    background: #f8fafc;
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 0.76rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.heatmap-table .hm-sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--card-bg);
+    text-align: left;
+    min-width: 195px;
+    border-right: 1px solid var(--border-subtle);
+}
+
+.heatmap-table thead .hm-sticky-col {
+    background: #f8fafc;
+    z-index: 4;
+}
+
+.heatmap-table tbody tr {
+    cursor: pointer;
+    transition: background 0.14s ease;
+}
+
+.heatmap-table tbody tr:hover td {
+    background: rgba(79, 70, 229, 0.04);
+}
+
+.heatmap-table tbody tr:hover .hm-sticky-col {
+    background: #f5f7ff;
+}
+
+.hm-student-cell {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.hm-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.hm-red {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.hm-amber {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.hm-green {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.hm-empty {
+    background: #f1f5f9;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.heatmap-table tfoot td {
+    background: #f8fafc;
+    font-weight: 700;
+    border-top: 2px solid var(--border-strong);
+    border-bottom: none;
+}
+
+.heatmap-table tfoot .hm-sticky-col {
+    background: #f8fafc;
+}
+
+.hm-col-sub {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #dc2626;
+    margin-top: 2px;
+}
+
+/* Dark Mode 适配 */
+body.theme-dark .eval-radar-panel,
+body.theme-dark .eval-pbd-box,
+body.theme-dark .eval-diag-summary,
+body.theme-dark .heatmap-table thead th,
+body.theme-dark .heatmap-table thead .hm-sticky-col,
+body.theme-dark .heatmap-table tfoot td,
+body.theme-dark .heatmap-table tfoot .hm-sticky-col {
+    background: #0f172a;
+    border-color: #1f2937;
+}
+
+body.theme-dark .heatmap-table tbody tr:hover .hm-sticky-col {
+    background: #1e293b;
+}
+
+body.theme-dark .remedial-priority-box {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+body.theme-dark .remedial-priority-title {
+    color: #fca5a5;
+}
+
+body.theme-dark .theme-sub-badge {
+    background: rgba(99, 102, 241, 0.2);
+    color: #c7d2fe;
+}
+
+body.theme-dark .hm-red { background: rgba(239, 68, 68, 0.24); color: #fecaca; }
+body.theme-dark .hm-amber { background: rgba(245, 158, 11, 0.24); color: #fde68a; }
+body.theme-dark .hm-green { background: rgba(16, 185, 129, 0.24); color: #a7f3d0; }
+body.theme-dark .hm-empty { background: #1e293b; color: #64748b; }

@@ -34,6 +34,60 @@ const KSSR_TAGS = {
 
 const ALL_KSSR_TOPIC_TAGS = new Set([...KSSR_TAGS.Mathematics, ...KSSR_TAGS.Science]);
 
+// 马来西亚 KSSR 六年级科学 6 大官方主题（DSKP Themes）映射表
+const SCIENCE_THEME_MAP = {
+    "Scientific Skills": "Inquiry in Science",
+    "Humans": "Life Science",
+    "Microorganisms": "Life Science",
+    "Interaction Among Living Things": "Life Science",
+    "Preservation & Conservation": "Life Science",
+    "Force": "Physical Science",
+    "Speed": "Physical Science",
+    "Food Preservation": "Material Science",
+    "Waste Material": "Material Science",
+    "Eclipses": "Earth & Space",
+    "Galaxies": "Earth & Space",
+    "Stability & Strength": "Technology & Sustainability",
+    "Technology": "Technology & Sustainability"
+};
+
+const SCIENCE_THEME_ORDER = [
+    "Inquiry in Science",
+    "Life Science",
+    "Physical Science",
+    "Material Science",
+    "Earth & Space",
+    "Technology & Sustainability"
+];
+
+let analyticsViewMode = "overview";      // "overview" | "heatmap"
+let evalRadarMode = "weakest6";          // "themes" | "weakest6" | "all"
+let currentClassThemeAvg = {};           // 当前筛选条件下的全班 Science 6 大主题平均分
+let activeEvalRecord = null;             // 当前弹窗正在查看的学生成绩对象
+
+const DIFFICULTY_ORDER = ["Easy", "Medium", "Hard", "KBAT"];
+let currentClassDiffAvg = {}; // 当前筛选条件下的全班各难度平均分（供单单元测验对比）
+
+function computeDifficultyStats(records) {
+    const agg = {};
+    DIFFICULTY_ORDER.forEach((d) => (agg[d] = { correct: 0, total: 0 }));
+    records.forEach((r) => {
+        (r.reviewLog || []).forEach((item) => {
+            const d = DIFFICULTY_ORDER.includes(item.difficulty) ? item.difficulty : "Medium";
+            agg[d].total++;
+            if (item.isCorrect) agg[d].correct++;
+        });
+    });
+    return DIFFICULTY_ORDER
+        .filter((d) => agg[d].total > 0)
+        .map((d) => ({
+            tag: d,
+            correct: agg[d].correct,
+            total: agg[d].total,
+            pct: Math.round((agg[d].correct / agg[d].total) * 100)
+        }));
+}
+
 // 全局状态
 let currentUserProfile = null;
 let allQuestionsCache = [];
@@ -342,7 +396,8 @@ async function refreshCloudData() {
 
         allQuestionsCache = qList;
         allAssessmentsCache = aList;
-        allResultsCache = rList;
+        // 老师端仅收入正式 PIN 测验成绩，自动过滤学生自主刷题 (Self-Practice) 记录
+        allResultsCache = rList.filter((r) => r.mode !== "practice" && r.pin !== "PRACTICE");
 
         const pendingList = qList.filter((q) => q.status === "pending");
         const validPendingIds = new Set(pendingList.map((q) => q.id));
@@ -1859,6 +1914,45 @@ radarModeAllBtn.addEventListener("click", () => {
     renderClassAnalytics();
 });
 
+// 视图切换：Overview | Heatmap Matrix（方案 C）
+const analyticsViewTabsEl = document.getElementById("analytics-view-tabs");
+const analyticsOverviewPaneEl = document.getElementById("analytics-overview-pane");
+const analyticsHeatmapPaneEl = document.getElementById("analytics-heatmap-pane");
+const heatmapMatrixContainerEl = document.getElementById("heatmap-matrix-container");
+
+analyticsViewTabsEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    analyticsViewMode = btn.dataset.aview;
+    analyticsViewTabsEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    if (analyticsOverviewPaneEl) analyticsOverviewPaneEl.style.display = analyticsViewMode === "overview" ? "" : "none";
+    if (analyticsHeatmapPaneEl) analyticsHeatmapPaneEl.style.display = analyticsViewMode === "heatmap" ? "block" : "none";
+    if (analyticsViewMode === "overview" && radarChartInstance) {
+        requestAnimationFrame(() => radarChartInstance.resize());
+    }
+});
+
+// 将任意 tagScores 按 KSSR Science 6 大主题汇总
+function aggregateScienceThemes(tagScores) {
+    const themeAgg = {};
+    Object.entries(tagScores || {}).forEach(([tag, st]) => {
+        const total = Number(st.total) || 0;
+        if (total <= 0) return;
+        const theme = SCIENCE_THEME_MAP[tag] || "Other Science";
+        if (!themeAgg[theme]) themeAgg[theme] = { correct: 0, total: 0 };
+        themeAgg[theme].correct += Number(st.correct) || 0;
+        themeAgg[theme].total += total;
+    });
+    return SCIENCE_THEME_ORDER
+        .filter((th) => themeAgg[th] && themeAgg[th].total > 0)
+        .map((th) => ({
+            tag: th,
+            correct: themeAgg[th].correct,
+            total: themeAgg[th].total,
+            pct: Math.round((themeAgg[th].correct / themeAgg[th].total) * 100)
+        }));
+}
+
 function renderClassAnalytics() {
     const subject = analyticsSubjectFilterEl.value;
     const selectedClass = analyticsClassFilterEl?.value || "ALL";
@@ -1878,6 +1972,7 @@ function renderClassAnalytics() {
 
     if (filtered.length === 0) {
         currentClassAvgByTag = {};
+        currentClassThemeAvg = {};
         kpiAvgScoreEl.textContent = "--%";
         kpiAvgPbdEl.textContent = "Waiting for results";
         kpiWeakestTagEl.textContent = "--";
@@ -1893,6 +1988,9 @@ function renderClassAnalytics() {
         radarEmptyMsgEl.style.display = "block";
         tagMasteryListEl.innerHTML = '<div class="empty-bank">No diagnostic data for this subject yet.</div>';
         studentResultsTbodyEl.innerHTML = '<tr><td colspan="7" class="empty-bank">No student submissions found.</td></tr>';
+        if (heatmapMatrixContainerEl) {
+            heatmapMatrixContainerEl.innerHTML = '<div class="empty-bank">No student submissions found for this filter.</div>';
+        }
         return;
     }
 
@@ -1932,6 +2030,18 @@ function renderClassAnalytics() {
         currentClassAvgByTag[item.tag] = item.pct;
     });
 
+    // 同步计算 Science 6 大主题全班平均分（供个人弹窗方案 A 虚线对比）
+    currentClassThemeAvg = {};
+    if (subject === "Science") {
+        aggregateScienceThemes(tagAgg).forEach((th) => {
+            currentClassThemeAvg[th.tag] = th.pct;
+        });
+    }
+
+    const isDark = document.body.classList.contains("theme-dark");
+    const labelCol = isDark ? "#e2e8f0" : "#1e1b4b";
+    const gridCol = isDark ? "rgba(148, 163, 184, 0.22)" : "rgba(148, 163, 184, 0.25)";
+
     if (testedStats.length > 0) {
         const sortedAsc = [...testedStats].sort((a, b) => a.pct - b.pct);
         const weakest = sortedAsc[0];
@@ -1942,8 +2052,29 @@ function renderClassAnalytics() {
         kpiStrongestTagEl.textContent = strongest.tag;
         kpiStrongestPctEl.textContent = `${strongest.pct}% accuracy (${strongest.correct}/${strongest.total})`;
 
+        // 同步计算全班各难度平均分（供单单元测验在班级图和个人弹窗中对比）
+        const classDiffStats = computeDifficultyStats(filtered);
+        currentClassDiffAvg = {};
+        classDiffStats.forEach((d) => {
+            currentClassDiffAvg[d.tag] = d.pct;
+        });
+
+        const useSingleChapterDiffBar = testedStats.length === 1 && classDiffStats.length >= 2;
+        const useRadar = testedStats.length >= 3;
+
+        // 仅 >= 3 个单元时显示 Weakest 5 / All Tags 切换按钮
+        if (radarModeWeak5Btn?.parentElement) {
+            radarModeWeak5Btn.parentElement.style.display = useRadar ? "" : "none";
+        }
+
         let chartStats = testedStats;
-        if (radarViewMode === "weakest5" && testedStats.length > 5) {
+        if (useSingleChapterDiffBar) {
+            chartStats = classDiffStats;
+            radarModeHintEl.textContent = `Single-Chapter Deep Dive (${testedStats[0].tag}): Mastery by Difficulty (Easy → KBAT)`;
+        } else if (!useRadar) {
+            chartStats = sortedAsc;
+            radarModeHintEl.textContent = `Showing ${testedStats.length} tested chapter${testedStats.length > 1 ? "s" : ""} (Bar view for < 3 chapters)`;
+        } else if (radarViewMode === "weakest5" && testedStats.length > 5) {
             chartStats = sortedAsc.slice(0, 5);
             radarModeHintEl.textContent = `Showing the 5 weakest out of ${testedStats.length} tested tags (Class Avg)`;
         } else {
@@ -1960,18 +2091,24 @@ function renderClassAnalytics() {
 
         if (radarChartInstance) radarChartInstance.destroy();
         radarChartInstance = new Chart(radarCanvasEl.getContext("2d"), {
-            type: "radar",
+            type: useRadar ? "radar" : "bar",
             data: {
                 labels: radarLabels,
                 datasets: [
                     {
                         label: `Class Avg (%)`,
                         data: radarValues,
-                        backgroundColor: "rgba(147, 51, 234, 0.22)",
-                        borderColor: "#9333ea",
-                        borderWidth: 2.5,
+                        backgroundColor: useRadar
+                            ? "rgba(99, 102, 241, 0.22)"
+                            : radarValues.map((v) =>
+                                  v < 65 ? "rgba(239, 68, 68, 0.82)" : v >= 80 ? "rgba(16, 185, 129, 0.82)" : "rgba(245, 158, 11, 0.82)"
+                              ),
+                        borderColor: useRadar ? "#6366f1" : "transparent",
+                        borderWidth: useRadar ? 2.5 : 0,
+                        borderRadius: useRadar ? 0 : 10,
+                        maxBarThickness: 54,
                         pointBackgroundColor: radarValues.map((v) =>
-                            v < 65 ? "#ef4444" : v >= 80 ? "#16a34a" : "#f59e0b"
+                            v < 65 ? "#ef4444" : v >= 80 ? "#10b981" : "#f59e0b"
                         ),
                         pointBorderColor: "#fff",
                         pointRadius: 5,
@@ -1982,20 +2119,37 @@ function renderClassAnalytics() {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                scales: {
-                    r: {
-                        min: 0,
-                        max: 100,
-                        ticks: { stepSize: 20, backdropColor: "transparent", font: { size: 11 } },
-                        pointLabels: { font: { size: 11, weight: "600" }, color: "#1e1b4b" },
-                        grid: { color: "rgba(148, 163, 184, 0.25)" }
-                    }
-                },
+                scales: useRadar
+                    ? {
+                          r: {
+                              min: 0,
+                              max: 100,
+                              ticks: { stepSize: 20, backdropColor: "transparent", color: isDark ? "#94a3b8" : "#64748b", font: { size: 11 } },
+                              pointLabels: { font: { size: 11, weight: "600" }, color: labelCol },
+                              grid: { color: gridCol },
+                              angleLines: { color: gridCol }
+                          }
+                      }
+                    : {
+                          y: {
+                              min: 0,
+                              max: 100,
+                              ticks: { stepSize: 20, color: isDark ? "#94a3b8" : "#64748b", callback: (v) => `${v}%` },
+                              grid: { color: gridCol }
+                          },
+                          x: {
+                              ticks: { font: { size: 11.5, weight: "600" }, color: labelCol },
+                              grid: { display: false }
+                          }
+                      },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => `${chartStats[ctx.dataIndex].tag}: ${ctx.raw}%`
+                            label: (ctx) => {
+                                const row = chartStats[ctx.dataIndex];
+                                return `${row.tag}: ${ctx.raw}% (${row.correct}/${row.total})`;
+                            }
                         }
                     }
                 }
@@ -2005,11 +2159,11 @@ function renderClassAnalytics() {
         tagMasteryListEl.innerHTML = sortedAsc
             .map((item) => {
                 const isWeak = item.pct < 65;
-                const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#16a34a" : "#f59e0b";
+                const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#10b981" : "#f59e0b";
                 return `
                     <div class="mastery-row ${isWeak ? "weak-row" : ""}">
                         <div class="mastery-top">
-                            <span style="color:#1e1b4b;">${isWeak ? "⚠️ " : ""}${escapeHtml(item.tag)}</span>
+                            <span>${isWeak ? "⚠️ " : ""}${escapeHtml(item.tag)}</span>
                             <span style="color:${barColor}; font-weight:700;">${item.pct}% (${item.correct}/${item.total})</span>
                         </div>
                         <div class="bar-track">
@@ -2019,6 +2173,9 @@ function renderClassAnalytics() {
                 `;
             })
             .join("");
+
+        // 同步渲染方案 C：红绿热力矩阵
+        renderHeatmapMatrix(filtered, sortedAsc, avgPct);
     }
 
     studentResultsTbodyEl.innerHTML = filtered
@@ -2077,6 +2234,93 @@ function renderClassAnalytics() {
         .join("");
 }
 
+// 方案 C：渲染全班 × KSSR 单元红绿热力矩阵
+function renderHeatmapMatrix(filtered, sortedCols, classAvgPct) {
+    if (!heatmapMatrixContainerEl) return;
+    if (!filtered.length || !sortedCols.length) {
+        heatmapMatrixContainerEl.innerHTML = '<div class="empty-bank">No diagnostic breakdown available yet.</div>';
+        return;
+    }
+
+    const shortColName = (name) => (name.length > 15 ? name.slice(0, 14) + "…" : name);
+    const getHmClass = (pct) => (pct < 65 ? "hm-red" : pct >= 80 ? "hm-green" : "hm-amber");
+
+    // 按学生总分从低到高排序，最需要帮扶的学生排在最上方
+    const sortedStudents = [...filtered].sort((a, b) => (Number(a.percentage) || 0) - (Number(b.percentage) || 0));
+
+    const headerCells = sortedCols
+        .map((c) => `<th title="${escapeHtml(c.tag)} (Class Avg: ${c.pct}%)">${escapeHtml(shortColName(c.tag))}</th>`)
+        .join("");
+
+    const bodyRows = sortedStudents
+        .map((r) => {
+            const overall = Math.round(Number(r.percentage) || 0);
+            const cells = sortedCols
+                .map((c) => {
+                    const st = r.tagScores?.[c.tag];
+                    if (!st || !Number(st.total)) {
+                        return `<td><span class="hm-cell hm-empty">—</span></td>`;
+                    }
+                    const p = Math.round(((Number(st.correct) || 0) / Number(st.total)) * 100);
+                    return `<td title="${escapeHtml(r.studentName || "Student")} • ${escapeHtml(c.tag)}: ${st.correct}/${st.total} (${p}%)"><span class="hm-cell ${getHmClass(p)}">${p}%</span></td>`;
+                })
+                .join("");
+
+            return `
+                <tr data-hm-result-id="${r.id}">
+                    <td class="hm-sticky-col">
+                        <div class="hm-student-cell">
+                            <div>
+                                <strong>${escapeHtml(r.studentName || "Student")}</strong>
+                                ${r.studentClass && r.studentClass !== "Unassigned" ? ` <span class="q-tag tag-sub" style="font-size:0.65rem;">${escapeHtml(r.studentClass)}</span>` : ""}
+                            </div>
+                            <span class="hm-cell ${getHmClass(overall)}" style="min-width:46px; padding:3px 7px;">${overall}%</span>
+                        </div>
+                    </td>
+                    ${cells}
+                </tr>
+            `;
+        })
+        .join("");
+
+    const footerCells = sortedCols
+        .map((c) => {
+            const cls = getHmClass(c.pct);
+            const warn = c.pct < 65 ? '<span class="hm-col-sub">Remedial</span>' : "";
+            return `<td><span class="hm-cell ${cls}">${c.pct}%</span>${warn}</td>`;
+        })
+        .join("");
+
+    heatmapMatrixContainerEl.innerHTML = `
+        <table class="heatmap-table">
+            <thead>
+                <tr>
+                    <th class="hm-sticky-col">Student & Overall</th>
+                    ${headerCells}
+                </tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+            <tfoot>
+                <tr>
+                    <td class="hm-sticky-col">
+                        <div class="hm-student-cell">
+                            <span>Class Avg (${sortedStudents.length} Students)</span>
+                            <span class="hm-cell ${getHmClass(classAvgPct)}" style="min-width:46px; padding:3px 7px;">${classAvgPct}%</span>
+                        </div>
+                    </td>
+                    ${footerCells}
+                </tr>
+            </tfoot>
+        </table>
+    `;
+}
+
+heatmapMatrixContainerEl?.addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-hm-result-id]");
+    if (!row) return;
+    openStudentEvalModal(row.dataset.hmResultId);
+});
+
 studentResultsTbodyEl.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-inspect-id]");
     const row = e.target.closest("tr[data-result-id]");
@@ -2085,15 +2329,32 @@ studentResultsTbodyEl.addEventListener("click", (e) => {
     openStudentEvalModal(resultId);
 });
 
+// 个人诊断弹窗：方案 A (6 KSSR Themes) + 方案 B (Weakest 6 + 红色优先补习框)
+const evalRadarModeGroupEl = document.getElementById("eval-radar-mode-group");
+const evalModeThemesBtn = document.getElementById("eval-mode-themes");
+const evalModeWeak6Btn = document.getElementById("eval-mode-weak6");
+const evalModeAllBtn = document.getElementById("eval-mode-all");
+const evalRadarTitleEl = document.getElementById("eval-radar-title");
+const evalRadarSubEl = document.getElementById("eval-radar-sub");
+const evalDiagSummaryEl = document.getElementById("eval-diag-summary");
+
+evalRadarModeGroupEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".mode-btn");
+    if (!btn || !activeEvalRecord) return;
+    evalRadarMode = btn.dataset.evalMode;
+    renderStudentEvalRadar(activeEvalRecord);
+});
+
 function openStudentEvalModal(resultId) {
     const rec = allResultsCache.find((r) => r.id === resultId);
     if (!rec) return;
 
     activeEvalResultId = resultId;
+    activeEvalRecord = rec;
     const pct = Math.round(Number(rec.percentage) || 0);
     const refPbd = getSuggestedPbd(pct);
 
-    evalStudentNameEl.textContent = `👤 ${rec.studentName || "Student"}`;
+    evalStudentNameEl.textContent = `👤 ${rec.studentName || "Student"}${rec.studentClass && rec.studentClass !== "Unassigned" ? ` (${rec.studentClass})` : ""}`;
     evalTestMetaEl.textContent = `${rec.testTitle || "Diagnostic Test"} • ${rec.subject} • PIN #${rec.pin || "N/A"}`;
     evalScoreBadgeEl.textContent = `${rec.score ?? 0}/${rec.totalQuestions ?? 0} (${pct}%)`;
     evalRefPbdEl.textContent = `System Reference: ${refPbd.tp} (${refPbd.label})`;
@@ -2110,57 +2371,177 @@ function openStudentEvalModal(resultId) {
             return { tag, correct: c, total: t, pct: Math.round((c / t) * 100) };
         });
 
+    const isScience = rec.subject === "Science";
     const sortedWeakFirst = [...tagEntries].sort((a, b) => a.pct - b.pct);
+    const weakTopics = sortedWeakFirst.filter((item) => item.pct < 65);
+    const otherTopics = sortedWeakFirst.filter((item) => item.pct >= 65);
+
     const isAntiCheatSubmit = rec.submitReason === "anti_cheat" || (rec.autoSubmitted && Number(rec.tabSwitches) >= 3);
     const answeredNum = rec.answeredCount ?? (rec.reviewLog ? rec.reviewLog.filter((x) => x.studentIndex !== null).length : rec.totalQuestions);
     const stoppedQ = rec.stoppedAtQuestion || answeredNum;
     const antiCheatBannerHtml = isAntiCheatSubmit
-        ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:10px 12px; font-size:0.8rem; font-weight:600; margin-bottom:6px;">
+        ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:10px 12px; font-size:0.8rem; font-weight:600; margin-bottom:8px;">
                🚨 Force-Submitted by Anti-Cheat (${rec.tabSwitches || 3} tab switches) — Student reached Question ${stoppedQ} of ${rec.totalQuestions ?? 0} (${answeredNum} answered).
            </div>`
         : "";
-    evalTagListEl.innerHTML = antiCheatBannerHtml + (sortedWeakFirst.length
-        ? sortedWeakFirst
-              .map((item) => {
-                  const isWeak = item.pct < 65;
-                  const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#16a34a" : "#f59e0b";
-                  const clsAvg = currentClassAvgByTag[item.tag];
-                  const clsHint = clsAvg !== undefined ? ` • Class Avg ${clsAvg}%` : "";
-                  return `
-                      <div class="mastery-row ${isWeak ? "weak-row" : ""}" style="padding:8px 12px;">
-                          <div class="mastery-top" style="margin-bottom:4px; font-size:0.8rem;">
-                              <span>${isWeak ? "⚠️ " : ""}${escapeHtml(item.tag)}</span>
-                              <span style="color:${barColor}; font-weight:700;">${item.pct}% (${item.correct}/${item.total})<span style="color:#64748b; font-weight:500;">${clsHint}</span></span>
-                          </div>
-                          <div class="bar-track" style="height:6px;">
-                              <div class="bar-fill" style="width:${item.pct}%; background:${barColor};"></div>
-                          </div>
-                      </div>
-                  `;
-              })
-              .join("")
-        : '<div class="empty-bank" style="padding:14px;">No per-tag breakdown recorded.</div>');
+
+    const renderChapterRow = (item) => {
+        const isWeak = item.pct < 65;
+        const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#10b981" : "#f59e0b";
+        const clsAvg = currentClassAvgByTag[item.tag];
+        const clsHint = clsAvg !== undefined ? ` • Class ${clsAvg}%` : "";
+        const themePill = isScience && SCIENCE_THEME_MAP[item.tag]
+            ? `<span class="theme-sub-badge">${escapeHtml(SCIENCE_THEME_MAP[item.tag])}</span>`
+            : "";
+        return `
+            <div class="mastery-row ${isWeak ? "weak-row" : ""}" style="padding:8px 11px; margin-bottom:6px;">
+                <div class="mastery-top" style="margin-bottom:4px; font-size:0.79rem;">
+                    <span>${escapeHtml(item.tag)}${themePill}</span>
+                    <span style="color:${barColor}; font-weight:700;">${item.pct}% (${item.correct}/${item.total})<span style="color:var(--text-muted); font-weight:500;">${clsHint}</span></span>
+                </div>
+                <div class="bar-track" style="height:6px;">
+                    <div class="bar-fill" style="width:${item.pct}%; background:${barColor};"></div>
+                </div>
+            </div>
+        `;
+    };
+
+    let breakdownHtml = "";
+    if (sortedWeakFirst.length === 0) {
+        breakdownHtml = '<div class="empty-bank" style="padding:14px;">No per-tag breakdown recorded.</div>';
+    } else {
+        if (weakTopics.length > 0) {
+            breakdownHtml += `
+                <div class="remedial-priority-box">
+                    <div class="remedial-priority-title">
+                        <span>🚨 Priority Remedial Topics (&lt; 65%)</span>
+                        <span>${weakTopics.length} chapter${weakTopics.length > 1 ? "s" : ""}</span>
+                    </div>
+                    ${weakTopics.map(renderChapterRow).join("")}
+                </div>
+            `;
+        }
+        if (otherTopics.length > 0) {
+            breakdownHtml += `
+                <div class="other-chapters-label">✅ Developing & Mastered (≥ 65%)</div>
+                ${otherTopics.map(renderChapterRow).join("")}
+            `;
+        }
+    }
+
+    evalTagListEl.innerHTML = antiCheatBannerHtml + breakdownHtml;
+
+    // 决定默认雷达模式：科学超 6 单元默认用方案 A (6 KSSR Themes)；其他超 6 单元默认用方案 B (Weakest 6)
+    const themeEntries = isScience ? aggregateScienceThemes(rec.tagScores) : [];
+    const canShowThemes = isScience && themeEntries.length >= 3;
+    if (evalModeThemesBtn) evalModeThemesBtn.style.display = canShowThemes ? "" : "none";
+    if (evalModeWeak6Btn) evalModeWeak6Btn.style.display = tagEntries.length > 6 ? "" : "none";
+    if (evalModeAllBtn) evalModeAllBtn.textContent = `All (${tagEntries.length})`;
+
+    if (canShowThemes && tagEntries.length > 6) {
+        evalRadarMode = "themes";
+    } else if (tagEntries.length > 6) {
+        evalRadarMode = "weakest6";
+    } else {
+        evalRadarMode = "all";
+    }
 
     studentEvalModal.classList.add("show");
+    renderStudentEvalRadar(rec);
+}
 
-    const labels = tagEntries.map((x) => (x.tag.length > 18 ? x.tag.slice(0, 16) + "…" : x.tag));
-    const studentVals = tagEntries.map((x) => x.pct);
-    const classAvgVals = tagEntries.map((x) => currentClassAvgByTag[x.tag] ?? 0);
+function renderStudentEvalRadar(rec) {
+    const isScience = rec.subject === "Science";
+    const allEntries = Object.entries(rec.tagScores || {})
+        .filter(([, stat]) => (Number(stat.total) || 0) > 0)
+        .map(([tag, stat]) => {
+            const c = Number(stat.correct) || 0;
+            const t = Number(stat.total) || 0;
+            return { tag, correct: c, total: t, pct: Math.round((c / t) * 100) };
+        });
+
+    const sortedWeakFirst = [...allEntries].sort((a, b) => a.pct - b.pct);
+    const studentDiffStats = computeDifficultyStats([rec]);
+    const isSingleChapterDiffMode = allEntries.length === 1 && studentDiffStats.length >= 2;
+    const useRadar = allEntries.length >= 3;
+
+    // 少于 3 个单元时隐藏雷达模式切换按钮
+    if (evalRadarModeGroupEl) {
+        evalRadarModeGroupEl.style.display = useRadar ? "" : "none";
+        evalRadarModeGroupEl.querySelectorAll(".mode-btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.evalMode === evalRadarMode);
+        });
+    }
+
+    let plotEntries = allEntries;
+    let avgLookup = currentClassAvgByTag;
+
+    if (isSingleChapterDiffMode) {
+        plotEntries = studentDiffStats;
+        avgLookup = currentClassDiffAvg;
+        if (evalRadarTitleEl) evalRadarTitleEl.textContent = "📊 Single-Chapter Difficulty Breakdown";
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `${allEntries[0].tag} (Easy → KBAT) • Indigo = Student | Gray = Class Avg`;
+    } else if (!useRadar) {
+        plotEntries = sortedWeakFirst;
+        if (evalRadarTitleEl) evalRadarTitleEl.textContent = "📊 Chapter Mastery Comparison";
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `Showing ${allEntries.length} tested chapter${allEntries.length > 1 ? "s" : ""} • Indigo = Student | Gray = Class Avg`;
+    } else if (evalRadarMode === "themes" && isScience) {
+        plotEntries = aggregateScienceThemes(rec.tagScores);
+        avgLookup = currentClassThemeAvg;
+        if (evalRadarTitleEl) evalRadarTitleEl.textContent = "🕸️ KSSR 6-Theme Competency Radar";
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `Auto-grouped from ${allEntries.length} chapters • Indigo = Student | Gray = Class Avg`;
+    } else if (evalRadarMode === "weakest6" && allEntries.length > 6) {
+        plotEntries = sortedWeakFirst.slice(0, 6);
+        if (evalRadarTitleEl) evalRadarTitleEl.textContent = "🕸️ Weakest 6 Chapters Focus Radar";
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `Showing 6 lowest-scoring chapters out of ${allEntries.length} • Indigo = Student | Gray = Class Avg`;
+    } else {
+        if (evalRadarTitleEl) evalRadarTitleEl.textContent = "🕸️ Individual Competency Radar";
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `Showing all ${allEntries.length} tested chapters • Indigo = Student | Gray = Class Avg`;
+    }
+
+    // 底部自动诊断总结
+    if (evalDiagSummaryEl) {
+        if (isSingleChapterDiffMode) {
+            const weakDiffs = [...studentDiffStats].sort((a, b) => a.pct - b.pct).filter((d) => d.pct < 65);
+            if (weakDiffs.length > 0) {
+                evalDiagSummaryEl.innerHTML = `<strong>🎯 Difficulty Focus (${escapeHtml(allEntries[0].tag)}):</strong> Struggles mainly on <span style="color:#dc2626; font-weight:700;">${weakDiffs.map((d) => `${escapeHtml(d.tag)} (${d.pct}%)`).join(", ")}</span> questions.`;
+            } else {
+                evalDiagSummaryEl.innerHTML = `<strong>🌟 Difficulty Focus (${escapeHtml(allEntries[0].tag)}):</strong> Solid mastery across all tested difficulty tiers (all ≥ 65%).`;
+            }
+        } else {
+            const weakOnes = sortedWeakFirst.filter((x) => x.pct < 65).slice(0, 3);
+            if (weakOnes.length > 0) {
+                evalDiagSummaryEl.innerHTML = `<strong>🎯 Diagnostic Focus:</strong> Needs targeted remedial in <span style="color:#dc2626; font-weight:700;">${weakOnes.map((w) => `${escapeHtml(w.tag)} (${w.pct}%)`).join(", ")}</span>.`;
+            } else {
+                evalDiagSummaryEl.innerHTML = `<strong>🌟 Diagnostic Focus:</strong> Consistent mastery across all ${allEntries.length} assessed KSSR chapters (all ≥ 65%).`;
+            }
+        }
+    }
+
+    const labels = plotEntries.map((x) => (x.tag.length > 20 ? x.tag.slice(0, 18) + "…" : x.tag));
+    const studentVals = plotEntries.map((x) => x.pct);
+    const classAvgVals = plotEntries.map((x) => avgLookup[x.tag] ?? 0);
+
+    const isDark = document.body.classList.contains("theme-dark");
+    const labelCol = isDark ? "#e2e8f0" : "#1e1b4b";
+    const gridCol = isDark ? "rgba(148, 163, 184, 0.22)" : "rgba(148, 163, 184, 0.25)";
 
     if (studentRadarChartInstance) studentRadarChartInstance.destroy();
     studentRadarChartInstance = new Chart(studentRadarCanvasEl.getContext("2d"), {
-        type: "radar",
+        type: useRadar ? "radar" : "bar",
         data: {
             labels,
             datasets: [
                 {
                     label: rec.studentName || "Student",
                     data: studentVals,
-                    backgroundColor: "rgba(147, 51, 234, 0.24)",
-                    borderColor: "#9333ea",
-                    borderWidth: 2.5,
+                    backgroundColor: useRadar ? "rgba(99, 102, 241, 0.24)" : "rgba(99, 102, 241, 0.85)",
+                    borderColor: "#6366f1",
+                    borderWidth: useRadar ? 2.5 : 0,
+                    borderRadius: useRadar ? 0 : 8,
+                    maxBarThickness: 36,
                     pointBackgroundColor: studentVals.map((v) =>
-                        v < 65 ? "#ef4444" : v >= 80 ? "#16a34a" : "#f59e0b"
+                        v < 65 ? "#ef4444" : v >= 80 ? "#10b981" : "#f59e0b"
                     ),
                     pointBorderColor: "#fff",
                     pointRadius: 5
@@ -2168,10 +2549,12 @@ function openStudentEvalModal(resultId) {
                 {
                     label: "Class Average",
                     data: classAvgVals,
-                    backgroundColor: "rgba(100, 116, 139, 0.06)",
+                    backgroundColor: useRadar ? "rgba(148, 163, 184, 0.08)" : "rgba(148, 163, 184, 0.45)",
                     borderColor: "#94a3b8",
-                    borderWidth: 2,
-                    borderDash: [5, 4],
+                    borderWidth: useRadar ? 2 : 0,
+                    borderDash: useRadar ? [5, 4] : [],
+                    borderRadius: useRadar ? 0 : 8,
+                    maxBarThickness: 36,
                     pointRadius: 3,
                     pointBackgroundColor: "#94a3b8"
                 }
@@ -2180,19 +2563,34 @@ function openStudentEvalModal(resultId) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            scales: {
-                r: {
-                    min: 0,
-                    max: 100,
-                    ticks: { stepSize: 20, backdropColor: "transparent", font: { size: 10 } },
-                    pointLabels: { font: { size: 10, weight: "600" }, color: "#1e1b4b" }
-                }
-            },
+            scales: useRadar
+                ? {
+                      r: {
+                          min: 0,
+                          max: 100,
+                          ticks: { stepSize: 20, backdropColor: "transparent", color: isDark ? "#94a3b8" : "#64748b", font: { size: 10 } },
+                          pointLabels: { font: { size: 10.5, weight: "600" }, color: labelCol },
+                          grid: { color: gridCol },
+                          angleLines: { color: gridCol }
+                      }
+                  }
+                : {
+                      y: {
+                          min: 0,
+                          max: 100,
+                          ticks: { stepSize: 20, color: isDark ? "#94a3b8" : "#64748b", callback: (v) => `${v}%` },
+                          grid: { color: gridCol }
+                      },
+                      x: {
+                          ticks: { font: { size: 11, weight: "600" }, color: labelCol },
+                          grid: { display: false }
+                      }
+                  },
             plugins: {
-                legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+                legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 }, color: labelCol } },
                 tooltip: {
                     callbacks: {
-                        label: (ctx) => `${ctx.dataset.label} — ${tagEntries[ctx.dataIndex].tag}: ${ctx.raw}%`
+                        label: (ctx) => `${ctx.dataset.label} — ${plotEntries[ctx.dataIndex].tag}: ${ctx.raw}%`
                     }
                 }
             }

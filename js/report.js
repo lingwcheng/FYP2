@@ -1,4 +1,4 @@
-// === js/report.js (云端真实报告：支持 EN/中文/BM 界面切换 + 多语言 AI 错因诊断 Remedial) ===
+// === js/report.js (云端诊断报告：同步学生端 EN/BM/中文 设置与深浅主题 + KSSR 雷达图/进度条 + 多语言 AI 错因诊断) ===
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
@@ -12,19 +12,49 @@ const PBD_LABELS = {
     "TP 1": "Needs Support"
 };
 
+// 与 student.html / quiz.html 共享同一份学生偏好设置
+const STUDENT_SETTINGS_KEY = "edusphere_student_settings";
+let studentSettings = { lang: "en", theme: "light" };
+try {
+    const saved = JSON.parse(localStorage.getItem(STUDENT_SETTINGS_KEY) || "null");
+    if (saved) studentSettings = { ...studentSettings, ...saved };
+} catch {}
+
+// 兼容旧的 edusphere_lang（若未设过新键）
+if (!localStorage.getItem(STUDENT_SETTINGS_KEY)) {
+    const legacyLang = localStorage.getItem("edusphere_lang");
+    if (legacyLang === "zh") studentSettings.lang = "zh";
+    else if (legacyLang === "ms" || legacyLang === "bm") studentSettings.lang = "bm";
+}
+
 const REPORT_I18N = {
     en: {
-        langLabel: "🌐 Language",
-        filterMistakes: "Mistakes Only",
-        filterAll: "All Questions",
+        navSection: "Student Portal",
+        navPin: "Join Teacher Exam",
+        navPractice: "Self-Practice Quiz",
+        navResults: "My Results & PBD",
+        settingsBtn: "Settings",
+        logoutBtn: "Sign Out",
+        bcReport: "Student Portal / Diagnostic Report",
+        backBtn: "Back to My Results",
+        pbdCardLabel: "Official Teacher PBD Grade",
+        strongestLabel: "Strongest",
+        weakestLabel: "Needs Focus",
+        breakdownTitle: "KSSR Topic Mastery",
+        breakdownSub: "Sorted from weakest to strongest so you know what to revise first.",
+        practiceWeakBtn: "Practice Weak Topics Now →",
+        reviewSectionTitle: "🧐 Question Review & AI Remedial",
+        reviewSectionSub: 'Tap "AI Remedial" on any mistake to understand why it happened and see step-by-step help.',
+        filterMistakes: (n) => `Mistakes Only (${n})`,
+        filterAll: (n) => `All Questions (${n})`,
         correctFrac: "Correct",
         practiceNotGraded: "📝 Practice Mode (Not Graded)",
         pendingPbd: "⏳ Pending Teacher PBD Grade",
         mistakesWord: (n) => `${n} Mistake${n === 1 ? "" : "s"}`,
-        tabAlerts: (n) => `⚠️ ${n} tab-switch alert(s) logged`,
+        tabAlerts: (n) => `⚠️ ${n} focus alert(s) logged`,
         radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "Competency Radar" : "Topic Mastery"}`,
         radarSub: (n) => `${n} KSSR topic(s) assessed`,
-        zeroMistakes: '🎉 Amazing job! You made 0 mistakes on this assessment. Click "All Questions" to review every answer.',
+        zeroMistakes: '🎉 Amazing job! You got 0 mistakes on this test. Tap "All Questions" to review every answer.',
         noDetails: "No question details were recorded for this submission.",
         qLabel: (n) => `Question ${n}`,
         badgeCorrect: "✓ Correct",
@@ -36,22 +66,100 @@ const REPORT_I18N = {
         aiBtnToggle: "✨ Hide / Show AI Remedial",
         aiLoading: "⏳ AI Analyzing your mistake...",
         aiAnalyzingText: (ans) => `🔍 Analyzing why you chose "${ans}"...`,
-        remReasonTitle: "🧠 Why You Likely Picked That Option (AI Misconception Analysis)",
+        remReasonTitle: "🧠 Why You Likely Picked That Option (AI Analysis)",
         remFixTitle: "✅ How to Solve It Correctly",
         remTipLabel: "💡 Quick Tip:",
-        signOut: "🚪 Sign Out"
+        settingsTitle: "⚙️ Settings",
+        settingsSub: "UI & AI Remedial language — KSSR exam questions stay in English (DLP).",
+        settingLangTitle: "🌐 Language",
+        settingLangDesc: "Translates menus, buttons & AI Remedial tips (questions stay DLP English)",
+        settingThemeTitle: "🎨 Appearance Theme",
+        settingThemeDesc: "Choose Light, Dark, or follow your device",
+        themeLight: "☀️ Light",
+        themeDark: "🌙 Dark",
+        themeSystem: "💻 Auto",
+        saveSettingsBtn: "Done",
+        noTopicsYet: "No topic breakdown recorded."
+    },
+    bm: {
+        navSection: "Portal Murid",
+        navPin: "Sertai Ujian Guru",
+        navPractice: "Kuiz Latihan Kendiri",
+        navResults: "Keputusan & PBD Saya",
+        settingsBtn: "Tetapan",
+        logoutBtn: "Log Keluar",
+        bcReport: "Portal Murid / Laporan Diagnostik",
+        backBtn: "Kembali ke Keputusan",
+        pbdCardLabel: "Tahap PBD Rasmi Guru",
+        strongestLabel: "Terbaik",
+        weakestLabel: "Perlu Latihan",
+        breakdownTitle: "Penguasaan Topik KSSR",
+        breakdownSub: "Disusun dari topik terlemah ke terbaik supaya anda tahu apa yang perlu diulang kaji dahulu.",
+        practiceWeakBtn: "Latih Topik Lemah Sekarang →",
+        reviewSectionTitle: "🧐 Semakan Soalan & Pemulihan AI",
+        reviewSectionSub: 'Tekan "AI Remedial" pada mana-mana kesilapan untuk fahami punca dan langkah penyelesaian.',
+        filterMistakes: (n) => `Kesilapan Sahaja (${n})`,
+        filterAll: (n) => `Semua Soalan (${n})`,
+        correctFrac: "Betul",
+        practiceNotGraded: "📝 Mod Latihan Kendiri (Tiada PBD)",
+        pendingPbd: "⏳ Menunggu Tahap PBD Guru",
+        mistakesWord: (n) => `${n} Kesilapan`,
+        tabAlerts: (n) => `⚠️ ${n} amaran fokus direkodkan`,
+        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "Radar Kompetensi" : "Penguasaan Topik"}`,
+        radarSub: (n) => `${n} topik KSSR dinilai`,
+        zeroMistakes: '🎉 Tahniah! Tiada kesilapan dalam ujian ini. Tekan "Semua Soalan" untuk semakan penuh.',
+        noDetails: "Tiada perincian soalan direkodkan untuk penghantaran ini.",
+        qLabel: (n) => `Soalan ${n}`,
+        badgeCorrect: "✓ Betul",
+        badgeWrong: "✕ Salah",
+        yourAns: "Jawapan Anda",
+        correctAns: "Jawapan Betul",
+        stdSol: "Penyelesaian Standard:",
+        aiBtn: "🤖 AI Remedial: Mengapa saya pilih jawapan salah ini? (BM)",
+        aiBtnToggle: "✨ Sembunyi / Papar AI Remedial",
+        aiLoading: "⏳ AI sedang menganalisis kesilapan anda...",
+        aiAnalyzingText: (ans) => `🔍 Menganalisis mengapa anda memilih "${ans}"...`,
+        remReasonTitle: "🧠 Mengapa Anda Mungkin Memilih Jawapan Ini (Analisis AI)",
+        remFixTitle: "✅ Langkah Penyelesaian Yang Betul",
+        remTipLabel: "💡 Tip Pantas:",
+        settingsTitle: "⚙️ Tetapan",
+        settingsSub: "Bahasa antara muka & AI Remedial — soalan KSSR kekal dalam Bahasa Inggeris (DLP).",
+        settingLangTitle: "🌐 Bahasa",
+        settingLangDesc: "Menterjemah menu, butang & tip AI Remedial (soalan kekal DLP Inggeris)",
+        settingThemeTitle: "🎨 Tema Paparan",
+        settingThemeDesc: "Pilih Cerah, Gelap, atau ikut peranti anda",
+        themeLight: "☀️ Cerah",
+        themeDark: "🌙 Gelap",
+        themeSystem: "💻 Auto",
+        saveSettingsBtn: "Selesai",
+        noTopicsYet: "Tiada pecahan topik direkodkan."
     },
     zh: {
-        langLabel: "🌐 界面与解析语言",
-        filterMistakes: "只看错题",
-        filterAll: "全部题目",
+        navSection: "学生学习空间",
+        navPin: "进入老师测验",
+        navPractice: "自主刷题练习",
+        navResults: "我的成绩与 PBD",
+        settingsBtn: "系统设置",
+        logoutBtn: "退出登录",
+        bcReport: "学生空间 / 诊断报告",
+        backBtn: "返回我的成绩",
+        pbdCardLabel: "老师官方 PBD 等级",
+        strongestLabel: "最拿手",
+        weakestLabel: "需加强",
+        breakdownTitle: "各 KSSR 单元掌握率",
+        breakdownSub: "按从弱到强排列，方便你先针对薄弱单元复习。",
+        practiceWeakBtn: "马上练习薄弱单元 →",
+        reviewSectionTitle: "🧐 逐题复盘与 AI 错因诊断",
+        reviewSectionSub: "点击错题下方的“AI 错因解析”，了解为什么选错并查看一步步正确做法。",
+        filterMistakes: (n) => `只看错题 (${n})`,
+        filterAll: (n) => `全部题目 (${n})`,
         correctFrac: "题答对",
         practiceNotGraded: "📝 自主练习模式（不计 PBD）",
         pendingPbd: "⏳ 等待老师评定 PBD 等级",
         mistakesWord: (n) => `错 ${n} 题`,
         tabAlerts: (n) => `⚠️ 记录了 ${n} 次切屏提醒`,
-        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "能力诊断雷达图" : "知识点掌握度"}`,
-        radarSub: (n) => `共评估 ${n} 个 KSSR 知识点`,
+        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "能力诊断雷达图" : "单元掌握度"}`,
+        radarSub: (n) => `共评估 ${n} 个 KSSR 单元`,
         zeroMistakes: '🎉 太棒了！本次测验全部答对（0 错题）。点击“全部题目”可查看每题解析。',
         noDetails: "本次提交暂无逐题记录。",
         qLabel: (n) => `第 ${n} 题`,
@@ -67,40 +175,35 @@ const REPORT_I18N = {
         remReasonTitle: "🧠 你为什么可能会选这个答案（AI 错因诊断）",
         remFixTitle: "✅ 正确解题步骤",
         remTipLabel: "💡 避坑小技巧：",
-        signOut: "🚪 退出登录"
-    },
-    ms: {
-        langLabel: "🌐 Bahasa",
-        filterMistakes: "Kesilapan Sahaja",
-        filterAll: "Semua Soalan",
-        correctFrac: "Betul",
-        practiceNotGraded: "📝 Mod Latihan Kendiri (Tiada PBD)",
-        pendingPbd: "⏳ Menunggu Tahap PBD Guru",
-        mistakesWord: (n) => `${n} Kesilapan`,
-        tabAlerts: (n) => `⚠️ ${n} amaran tukar tab direkodkan`,
-        radarTitle: (sub, isRadar) => `${sub} KSSR ${isRadar ? "Radar Kompetensi" : "Penguasaan Topik"}`,
-        radarSub: (n) => `${n} topik KSSR dinilai`,
-        zeroMistakes: '🎉 Tahniah! Tiada kesilapan dalam ujian ini. Klik "Semua Soalan" untuk semakan penuh.',
-        noDetails: "Tiada perincian soalan direkodkan untuk penghantaran ini.",
-        qLabel: (n) => `Soalan ${n}`,
-        badgeCorrect: "✓ Betul",
-        badgeWrong: "✕ Salah",
-        yourAns: "Jawapan Anda",
-        correctAns: "Jawapan Betul",
-        stdSol: "Penyelesaian Standard:",
-        aiBtn: "🤖 AI Remedial: Mengapa saya pilih jawapan salah ini? (BM)",
-        aiBtnToggle: "✨ Sembunyi / Papar AI Remedial",
-        aiLoading: "⏳ AI sedang menganalisis kesilapan anda...",
-        aiAnalyzingText: (ans) => `🔍 Menganalisis mengapa anda memilih "${ans}"...`,
-        remReasonTitle: "🧠 Mengapa Anda Mungkin Memilih Jawapan Ini (Analisis AI)",
-        remFixTitle: "✅ Langkah Penyelesaian Yang Betul",
-        remTipLabel: "💡 Tip Pantas:",
-        signOut: "🚪 Log Keluar"
+        settingsTitle: "⚙️ 系统设置",
+        settingsSub: "仅切换界面与 AI 错因讲解语言 — KSSR 考试原题保持英文 (DLP)。",
+        settingLangTitle: "🌐 语言选择",
+        settingLangDesc: "翻译菜单、按钮和 AI 讲解（原题目与选项保持 DLP 英文）",
+        settingThemeTitle: "🎨 外观主题",
+        settingThemeDesc: "选择浅色、深色或跟随电脑/手机系统",
+        themeLight: "☀️ 浅色",
+        themeDark: "🌙 深色",
+        themeSystem: "💻 跟随系统",
+        saveSettingsBtn: "完成",
+        noTopicsYet: "暂无单元掌握度记录。"
     }
 };
 
-let currentLang = localStorage.getItem("edusphere_lang") || "en";
-if (!REPORT_I18N[currentLang]) currentLang = "en";
+function t() {
+    return REPORT_I18N[studentSettings.lang] || REPORT_I18N.en;
+}
+
+// 兼容后端 api/ai_remedial.php 的语言参数（后端识别 en / zh / ms）
+function getApiLanguageCode() {
+    if (studentSettings.lang === "bm") return "ms";
+    if (studentSettings.lang === "zh") return "zh";
+    return "en";
+}
+
+function isDarkThemeActive() {
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return studentSettings.theme === "dark" || (studentSettings.theme === "system" && prefersDark);
+}
 
 let currentReport = null;
 let reportChartInstance = null;
@@ -121,6 +224,8 @@ const submittedTimeTextEl = document.getElementById("submitted-time-text");
 const chartTitleEl = document.getElementById("chart-title");
 const chartSubtitleEl = document.getElementById("chart-subtitle");
 const reportChartCanvasEl = document.getElementById("report-chart");
+const topicBarsListEl = document.getElementById("topic-bars-list");
+const practiceWeakBtn = document.getElementById("practice-weak-btn");
 
 const pbdCardEl = document.getElementById("pbd-card");
 const pbdGradeValEl = document.getElementById("pbd-grade-val");
@@ -135,81 +240,86 @@ const filterMistakesBtn = document.getElementById("filter-mistakes-btn");
 const filterAllBtn = document.getElementById("filter-all-btn");
 const reviewListEl = document.getElementById("review-list");
 
-function t() {
-    return REPORT_I18N[currentLang] || REPORT_I18N.en;
-}
-
 function escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text ?? "";
     return div.innerHTML;
 }
 
-// 在侧边栏自动注入 EN / 中文 / BM 语言切换器
-function mountLanguageSwitcher() {
-    const sidebar = document.querySelector(".sidebar");
-    if (!sidebar || document.getElementById("edusphere-lang-box")) return;
+// ================= 0. 设置弹窗（与 student.html 实时互通） =================
+function applyTheme() {
+    document.body.classList.toggle("theme-dark", isDarkThemeActive());
+}
 
-    const box = document.createElement("div");
-    box.id = "edusphere-lang-box";
-    box.style.cssText =
-        "margin-bottom:10px; padding:10px; background:rgba(255,255,255,0.88); border:1px solid #e2e8f0; border-radius:12px;";
-    box.innerHTML = `
-        <div id="lang-box-title" style="font-size:0.74rem; font-weight:600; color:#64748b; margin-bottom:6px;">${t().langLabel}</div>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:5px;">
-            <button type="button" data-set-lang="en" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">EN</button>
-            <button type="button" data-set-lang="zh" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">中文</button>
-            <button type="button" data-set-lang="ms" style="padding:5px 0; border-radius:8px; border:1px solid #cbd5e1; font-size:0.75rem; font-weight:600; cursor:pointer;">BM</button>
-        </div>
-    `;
-
-    if (logoutBtn && logoutBtn.parentNode === sidebar) {
-        sidebar.insertBefore(box, logoutBtn);
-    } else {
-        sidebar.appendChild(box);
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (studentSettings.theme === "system") {
+        applyTheme();
+        if (currentReport) renderCompetencyChart(currentReport);
     }
-
-    box.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-set-lang]");
-        if (!btn) return;
-        const lang = btn.dataset.setLang;
-        if (lang === currentLang) return;
-        currentLang = lang;
-        localStorage.setItem("edusphere_lang", lang);
-        applyLanguageUI();
-    });
-
-    updateLangButtons();
-}
-
-function updateLangButtons() {
-    const titleEl = document.getElementById("lang-box-title");
-    if (titleEl) titleEl.textContent = t().langLabel;
-
-    document.querySelectorAll("[data-set-lang]").forEach((btn) => {
-        const active = btn.dataset.setLang === currentLang;
-        btn.style.background = active ? "#4318FF" : "#ffffff";
-        btn.style.color = active ? "#ffffff" : "#475569";
-        btn.style.borderColor = active ? "#4318FF" : "#cbd5e1";
-    });
-}
+});
 
 function applyLanguageUI() {
-    updateLangButtons();
-    if (filterMistakesBtn) filterMistakesBtn.textContent = t().filterMistakes;
-    if (filterAllBtn) filterAllBtn.textContent = t().filterAll;
-    if (logoutBtn) logoutBtn.textContent = t().signOut;
+    const dict = t();
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        const val = dict[key];
+        if (typeof val === "string") el.textContent = val;
+    });
 
     if (currentReport) {
         renderOverview(currentReport);
         renderCompetencyChart(currentReport);
+        renderTopicBars(currentReport);
         renderReviewList();
     }
 }
 
-// ================= 1. 认证并加载 Firestore 最新成绩 =================
-mountLanguageSwitcher();
+function saveAndApplySettings() {
+    localStorage.setItem(STUDENT_SETTINGS_KEY, JSON.stringify(studentSettings));
+    applyTheme();
+    applyLanguageUI();
+}
 
+const settingsModal = document.getElementById("settings-modal");
+function syncSettingsUI() {
+    document.querySelectorAll("#setting-lang-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lang === studentSettings.lang);
+    });
+    document.querySelectorAll("#setting-theme-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.theme === studentSettings.theme);
+    });
+}
+
+document.getElementById("open-settings-btn")?.addEventListener("click", () => {
+    syncSettingsUI();
+    settingsModal?.classList.add("show");
+});
+document.getElementById("close-settings-btn")?.addEventListener("click", () => settingsModal?.classList.remove("show"));
+document.getElementById("save-settings-btn")?.addEventListener("click", () => settingsModal?.classList.remove("show"));
+settingsModal?.addEventListener("click", (e) => {
+    if (e.target === settingsModal) settingsModal.classList.remove("show");
+});
+
+document.getElementById("setting-lang-group")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    studentSettings.lang = btn.dataset.lang;
+    syncSettingsUI();
+    saveAndApplySettings();
+});
+
+document.getElementById("setting-theme-group")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    studentSettings.theme = btn.dataset.theme;
+    syncSettingsUI();
+    saveAndApplySettings();
+});
+
+applyTheme();
+applyLanguageUI();
+
+// ================= 1. 认证并加载 Firestore 成绩 =================
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
         window.location.href = "login.html";
@@ -217,7 +327,9 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     const profile = await DB.getUserProfile(user.uid);
-    sidebarStudentNameEl.textContent = profile?.name || user.email.split("@")[0];
+    sidebarStudentNameEl.textContent = profile?.className
+        ? `${profile.name} (${profile.className})`
+        : (profile?.name || user.email.split("@")[0]);
 
     await loadReportData(user.uid);
 });
@@ -274,7 +386,7 @@ async function loadReportData(uid) {
     }
 }
 
-// ================= 2. 渲染顶部总览卡片与老师 PBD 评分 =================
+// ================= 2. 渲染顶部成绩横幅与老师 PBD 评分 =================
 function renderOverview(rec) {
     const pct = Math.round(Number(rec.percentage) || 0);
     const score = rec.score ?? 0;
@@ -294,10 +406,10 @@ function renderOverview(rec) {
     const circumference = 351.86;
     const offset = circumference - (pct / 100) * circumference;
     accuracyRingEl.style.strokeDashoffset = offset;
-    accuracyRingEl.style.stroke = pct >= 80 ? "#16a34a" : pct >= 60 ? "#f59e0b" : "#ef4444";
+    accuracyRingEl.style.stroke = pct >= 80 ? "#10b981" : pct >= 60 ? "#f59e0b" : "#ef4444";
 
     if (rec.completedAt?.seconds) {
-        submittedTimeTextEl.textContent = new Date(rec.completedAt.seconds * 1000).toLocaleString("en-MY", {
+        submittedTimeTextEl.textContent = "🕒 " + new Date(rec.completedAt.seconds * 1000).toLocaleString("en-MY", {
             day: "2-digit",
             month: "short",
             year: "numeric",
@@ -307,11 +419,11 @@ function renderOverview(rec) {
     }
 
     if (isPractice) {
-        pbdCardEl.className = "mini-card";
+        pbdCardEl.className = "pbd-callout practice";
         pbdGradeValEl.textContent = t().practiceNotGraded;
         pbdRemarkBoxEl.style.display = "none";
     } else if (rec.teacherPbd) {
-        pbdCardEl.className = "mini-card pbd-banner";
+        pbdCardEl.className = "pbd-callout";
         const lbl = PBD_LABELS[rec.teacherPbd] || "";
         pbdGradeValEl.textContent = `✅ ${rec.teacherPbd}${lbl ? " • " + lbl : ""}`;
         if (rec.teacherRemark) {
@@ -321,41 +433,68 @@ function renderOverview(rec) {
             pbdRemarkBoxEl.style.display = "none";
         }
     } else {
-        pbdCardEl.className = "mini-card pbd-banner pending";
+        pbdCardEl.className = "pbd-callout pending";
         pbdGradeValEl.textContent = t().pendingPbd;
         pbdRemarkBoxEl.style.display = "none";
     }
 
-    statSubjectEl.textContent = isPractice ? `${rec.subject} (Practice)` : `${rec.subject} • PIN #${rec.pin || "—"}`;
+    statSubjectEl.textContent = isPractice ? `📘 ${rec.subject} (Practice)` : `📘 ${rec.subject} • PIN #${rec.pin || "—"}`;
     statMistakesEl.textContent = t().mistakesWord(mistakes);
-    statMistakesEl.style.color = mistakes === 0 ? "#16a34a" : "#dc2626";
+    statMistakesEl.classList.toggle("zero-mistakes", mistakes === 0);
 
     if (!isPractice && Number(rec.tabSwitches) > 0) {
-        statTabAlertsEl.style.display = "block";
+        statTabAlertsEl.style.display = "inline-block";
         statTabAlertsEl.textContent = t().tabAlerts(rec.tabSwitches);
     } else {
         statTabAlertsEl.style.display = "none";
     }
 
-    const tagEntries = Object.entries(rec.tagScores || {})
-        .filter(([, s]) => (Number(s.total) || 0) > 0)
-        .map(([tag, s]) => ({
-            tag,
-            pct: Math.round(((Number(s.correct) || 0) / Number(s.total)) * 100)
-        }))
-        .sort((a, b) => a.pct - b.pct);
-
+    const tagEntries = getSortedTagEntries(rec);
     if (tagEntries.length > 0) {
         const weakest = tagEntries[0];
         const strongest = tagEntries[tagEntries.length - 1];
         statWeakestEl.textContent = `${weakest.tag} (${weakest.pct}%)`;
         statStrongestEl.textContent = `${strongest.tag} (${strongest.pct}%)`;
     }
+
+    // 更新筛选按钮上的数量
+    const log = rec.reviewLog || [];
+    const wrongCnt = log.filter((item) => !item.isCorrect).length;
+    filterMistakesBtn.textContent = t().filterMistakes(wrongCnt);
+    filterAllBtn.textContent = t().filterAll(log.length);
 }
 
-// ================= 3. 绘制 KSSR 个人能力图 =================
+function getSortedTagEntries(rec) {
+    return Object.entries(rec.tagScores || {})
+        .filter(([, s]) => (Number(s.total) || 0) > 0)
+        .map(([tag, s]) => ({
+            tag,
+            correct: Number(s.correct) || 0,
+            total: Number(s.total) || 0,
+            pct: Math.round(((Number(s.correct) || 0) / Number(s.total)) * 100)
+        }))
+        .sort((a, b) => a.pct - b.pct);
+}
+
+// ================= 3. 绘制 KSSR 能力雷达图 & 单元掌握度进度条 =================
+const SCIENCE_THEME_MAP_STU = {
+    "Scientific Skills": "Inquiry in Science",
+    "Humans": "Life Science",
+    "Microorganisms": "Life Science",
+    "Interaction Among Living Things": "Life Science",
+    "Preservation & Conservation": "Life Science",
+    "Force": "Physical Science",
+    "Speed": "Physical Science",
+    "Food Preservation": "Material Science",
+    "Waste Material": "Material Science",
+    "Eclipses": "Earth & Space",
+    "Galaxies": "Earth & Space",
+    "Stability & Strength": "Technology & Sustainability",
+    "Technology": "Technology & Sustainability"
+};
+
 function renderCompetencyChart(rec) {
-    const entries = Object.entries(rec.tagScores || {})
+    const rawEntries = Object.entries(rec.tagScores || {})
         .filter(([, s]) => (Number(s.total) || 0) > 0)
         .map(([tag, s]) => ({
             tag,
@@ -365,14 +504,43 @@ function renderCompetencyChart(rec) {
         }));
 
     if (reportChartInstance) reportChartInstance.destroy();
-    if (entries.length === 0) return;
+    if (rawEntries.length === 0) return;
+
+    let entries = rawEntries;
+    let groupedNote = "";
+
+    // 若大考涵盖超过 8 个单元：科学自动聚合为 6 大 KSSR 官方主题，其他科目自动聚焦最弱 6 个单元，避免雷达图重叠
+    if (rawEntries.length > 8 && rec.subject === "Science") {
+        const themeAgg = {};
+        rawEntries.forEach((e) => {
+            const th = SCIENCE_THEME_MAP_STU[e.tag] || "Other Science";
+            if (!themeAgg[th]) themeAgg[th] = { correct: 0, total: 0 };
+            themeAgg[th].correct += e.correct;
+            themeAgg[th].total += e.total;
+        });
+        entries = Object.entries(themeAgg).map(([tag, s]) => ({
+            tag,
+            correct: s.correct,
+            total: s.total,
+            pct: Math.round((s.correct / s.total) * 100)
+        }));
+        groupedNote = ` (6 KSSR Themes from ${rawEntries.length} chapters)`;
+    } else if (rawEntries.length > 8) {
+        entries = [...rawEntries].sort((a, b) => a.pct - b.pct).slice(0, 6);
+        groupedNote = ` (Weakest 6 of ${rawEntries.length} chapters)`;
+    }
+
+    const dark = isDarkThemeActive();
+    const gridColor = dark ? "rgba(148, 163, 184, 0.22)" : "rgba(148, 163, 184, 0.3)";
+    const labelColor = dark ? "#e2e8f0" : "#1e293b";
+    const tickColor = dark ? "#94a3b8" : "#64748b";
 
     const labels = entries.map((e) => (e.tag.length > 20 ? e.tag.slice(0, 18) + "…" : e.tag));
     const values = entries.map((e) => e.pct);
     const useRadar = entries.length >= 3;
 
     chartTitleEl.textContent = t().radarTitle(rec.subject, useRadar);
-    chartSubtitleEl.textContent = t().radarSub(entries.length);
+    chartSubtitleEl.textContent = t().radarSub(rawEntries.length) + groupedNote;
 
     reportChartInstance = new Chart(reportChartCanvasEl.getContext("2d"), {
         type: useRadar ? "radar" : "bar",
@@ -383,12 +551,12 @@ function renderCompetencyChart(rec) {
                     label: "Accuracy (%)",
                     data: values,
                     backgroundColor: useRadar
-                        ? "rgba(67, 24, 255, 0.2)"
-                        : values.map((v) => (v < 65 ? "rgba(239,68,68,0.75)" : v >= 80 ? "rgba(22,163,74,0.75)" : "rgba(245,158,11,0.75)")),
-                    borderColor: useRadar ? "#4318FF" : "transparent",
+                        ? "rgba(99, 102, 241, 0.22)"
+                        : values.map((v) => (v < 65 ? "rgba(239,68,68,0.8)" : v >= 80 ? "rgba(16,185,129,0.8)" : "rgba(245,158,11,0.8)")),
+                    borderColor: useRadar ? "#6366f1" : "transparent",
                     borderWidth: 2.5,
                     borderRadius: useRadar ? 0 : 10,
-                    pointBackgroundColor: values.map((v) => (v < 65 ? "#ef4444" : v >= 80 ? "#16a34a" : "#f59e0b")),
+                    pointBackgroundColor: values.map((v) => (v < 65 ? "#ef4444" : v >= 80 ? "#10b981" : "#f59e0b")),
                     pointRadius: 5
                 }
             ]
@@ -401,13 +569,15 @@ function renderCompetencyChart(rec) {
                       r: {
                           min: 0,
                           max: 100,
-                          ticks: { stepSize: 20, backdropColor: "transparent", font: { size: 10 } },
-                          pointLabels: { font: { size: 11, weight: "600" }, color: "#1e1b4b" }
+                          grid: { color: gridColor },
+                          angleLines: { color: gridColor },
+                          ticks: { stepSize: 20, backdropColor: "transparent", color: tickColor, font: { size: 10 } },
+                          pointLabels: { font: { size: 11, weight: "600" }, color: labelColor }
                       }
                   }
                 : {
-                      y: { min: 0, max: 100, ticks: { stepSize: 20 } },
-                      x: { ticks: { font: { size: 11, weight: "600" } } }
+                      y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { stepSize: 20, color: tickColor } },
+                      x: { grid: { display: false }, ticks: { color: labelColor, font: { size: 11, weight: "600" } } }
                   },
             plugins: {
                 legend: { display: false },
@@ -420,6 +590,39 @@ function renderCompetencyChart(rec) {
         }
     });
 }
+
+function renderTopicBars(rec) {
+    if (!topicBarsListEl) return;
+    const entries = getSortedTagEntries(rec);
+
+    if (entries.length === 0) {
+        topicBarsListEl.innerHTML = `<div class="empty-state" style="padding:20px;">${escapeHtml(t().noTopicsYet)}</div>`;
+        return;
+    }
+
+    topicBarsListEl.innerHTML = entries
+        .map((e) => {
+            const badgeCls = e.pct >= 80 ? "pct-good" : e.pct < 65 ? "pct-low" : "pct-mid";
+            const fillColor = e.pct >= 80 ? "#10b981" : e.pct < 65 ? "#ef4444" : "#f59e0b";
+            return `
+                <div class="topic-bar-row">
+                    <div class="topic-bar-head">
+                        <span>${e.pct < 65 ? "⚠️ " : ""}${escapeHtml(e.tag)}</span>
+                        <span class="topic-pct-badge ${badgeCls}">${e.pct}% (${e.correct}/${e.total})</span>
+                    </div>
+                    <div class="topic-bar-track">
+                        <div class="topic-bar-fill" style="width:${e.pct}%; background:${fillColor};"></div>
+                    </div>
+                </div>
+            `;
+        })
+        .join("");
+}
+
+// 一键去自测练习页（带入薄弱单元，进入后可直接开始刷弱项）
+practiceWeakBtn?.addEventListener("click", () => {
+    window.location.href = "student.html?tab=practice";
+});
 
 // ================= 4. 逐题复盘列表 & 多语言 AI Remedial =================
 filterMistakesBtn.addEventListener("click", () => {
@@ -449,14 +652,14 @@ function renderReviewList() {
         : itemsWithIdx;
 
     if (visible.length === 0) {
-        reviewListEl.innerHTML = `<div class="empty-state" style="color:#16a34a; font-style:normal; font-weight:600;">${escapeHtml(t().zeroMistakes)}</div>`;
+        reviewListEl.innerHTML = `<div class="empty-state" style="color:#10b981; font-weight:600;">${escapeHtml(t().zeroMistakes)}</div>`;
         return;
     }
 
     reviewListEl.innerHTML = visible
         .map(({ item, idx }) => {
             const isCorrect = Boolean(item.isCorrect);
-            const cacheKey = `${idx}_${currentLang}`;
+            const cacheKey = `${idx}_${studentSettings.lang}`;
             const cachedRem = remedialCache.get(cacheKey);
             const remedialHtml = cachedRem ? buildRemedialContentHtml(cachedRem) : "";
 
@@ -464,9 +667,9 @@ function renderReviewList() {
                 <div class="review-item ${isCorrect ? "correct" : "wrong"}">
                     <div class="item-top">
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <strong style="color:#1e1b4b;">${escapeHtml(t().qLabel(idx + 1))}</strong>
+                            <span class="q-num-title">${escapeHtml(t().qLabel(idx + 1))}</span>
                             <span class="pill pill-tag">${escapeHtml(item.tag || "KSSR")}</span>
-                            ${item.difficulty ? `<span class="pill" style="background:#fae8ff; color:#86198f;">${escapeHtml(item.difficulty)}</span>` : ""}
+                            ${item.difficulty ? `<span class="pill pill-diff">${escapeHtml(item.difficulty)}</span>` : ""}
                         </div>
                         <span class="pill ${isCorrect ? "pill-ok" : "pill-err"}">
                             ${isCorrect ? t().badgeCorrect : t().badgeWrong}
@@ -477,12 +680,12 @@ function renderReviewList() {
 
                     <div class="ans-compare">
                         <div class="ans-box ${isCorrect ? "student-right" : "student-wrong"}">
-                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">${escapeHtml(t().yourAns)}</div>
-                            <div style="font-weight:700; margin-top:2px;">${escapeHtml(item.studentAnswer || "Unanswered")}</div>
+                            <div class="ans-box-label">${escapeHtml(t().yourAns)}</div>
+                            <div class="ans-box-val">${escapeHtml(item.studentAnswer || "Unanswered")}</div>
                         </div>
                         <div class="ans-box correct-ref">
-                            <div style="font-size:0.74rem; opacity:0.8; font-weight:600;">${escapeHtml(t().correctAns)}</div>
-                            <div style="font-weight:700; margin-top:2px;">${escapeHtml(item.correctAnswer || "")}</div>
+                            <div class="ans-box-label">${escapeHtml(t().correctAns)}</div>
+                            <div class="ans-box-val">${escapeHtml(item.correctAnswer || "")}</div>
                         </div>
                     </div>
 
@@ -522,7 +725,7 @@ function buildRemedialContentHtml(rem) {
     `;
 }
 
-// 点击错题旁的 AI Remedial 按钮，按当前所选语言实时调用 Gemini 3.5 Flash-Lite
+// 点击错题旁的 AI Remedial 按钮，按当前语言实时调用后端 AI 诊断
 reviewListEl.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-remedial-idx]");
     if (!btn) return;
@@ -532,7 +735,7 @@ reviewListEl.addEventListener("click", async (e) => {
     const item = currentReport?.reviewLog?.[idx];
     if (!item || !panel) return;
 
-    const cacheKey = `${idx}_${currentLang}`;
+    const cacheKey = `${idx}_${studentSettings.lang}`;
     if (remedialCache.has(cacheKey)) {
         panel.classList.toggle("show");
         return;
@@ -542,7 +745,7 @@ reviewListEl.addEventListener("click", async (e) => {
     btn.disabled = true;
     btn.textContent = t().aiLoading;
     panel.classList.add("show");
-    panel.innerHTML = `<div style="font-size:0.86rem; color:#5b21b6; font-weight:600;">${escapeHtml(t().aiAnalyzingText(item.studentAnswer))}</div>`;
+    panel.innerHTML = `<div style="font-size:0.86rem; color:#6366f1; font-weight:600;">${escapeHtml(t().aiAnalyzingText(item.studentAnswer))}</div>`;
 
     try {
         const res = await fetch("../api/ai_remedial.php", {
@@ -556,14 +759,13 @@ reviewListEl.addEventListener("click", async (e) => {
                 studentAnswer: item.studentAnswer || "Unanswered",
                 correctAnswer: item.correctAnswer || "",
                 explanation: item.explanation || "",
-                language: currentLang
+                language: getApiLanguageCode()
             })
         });
 
         const rawText = await res.text();
         let data;
         try {
-             
             data = JSON.parse(rawText);
         } catch {
             throw new Error(`Server returned non-JSON (HTTP ${res.status}): ${rawText.slice(0, 180)}`);

@@ -311,7 +311,7 @@
             </div>
         </div>
 
-        <!-- ==================== 视图 4：极简分屏 + 标签页切换的班级诊断分析 ==================== -->
+        <!-- ==================== 视图 4：极简分屏 + 大考热力矩阵分析 ==================== -->
         <div id="view-analytics" class="view-section">
             <div class="page-head analytics-head">
                 <div>
@@ -320,7 +320,6 @@
                     <p>Inspect KSSR mastery, spot weak topics instantly, and click any student to assign their official TP 1–TP 6 band.</p>
                 </div>
 
-                <!-- 折叠次要演示工具，保持主界面极简 -->
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <button type="button" id="export-class-pdf-btn" class="btn-outline btn-autopick-trigger">
                         📄 Export Class PDF
@@ -333,14 +332,14 @@
                         </div>
                     </details>
                 </div>
+            </div>
 
-            <!-- 固定对齐筛选栏：彻底杜绝切换科目时跳动 -->
+            <!-- 固定对齐筛选栏 + Overview / Heatmap Matrix 视图切换 -->
             <div class="analytics-filter-bar anim-card">
                 <div class="segmented-control" id="analytics-subject-pills" role="tablist">
                     <button type="button" class="seg-btn active" data-subject-tab="Mathematics">Mathematics</button>
                     <button type="button" class="seg-btn" data-subject-tab="Science">Science</button>
                 </div>
-                <!-- 保留原 select 供 JS 逻辑无缝读取 -->
                 <select id="analytics-subject-filter" class="sr-only-select" aria-hidden="true">
                     <option value="Mathematics" selected>Mathematics</option>
                     <option value="Science">Science</option>
@@ -356,9 +355,14 @@
                         <option value="ALL">All Assessments</option>
                     </select>
                 </div>
+
+                <div class="analytics-view-switch segmented-control" id="analytics-view-tabs" role="tablist">
+                    <button type="button" class="seg-btn active" data-aview="overview">📊 Overview</button>
+                    <button type="button" class="seg-btn" data-aview="heatmap">🔥 Heatmap Matrix</button>
+                </div>
             </div>
 
-            <!-- 4 张精简 KPI 卡片（仅最弱与最强做极轻语义高亮） -->
+            <!-- 4 张精简 KPI 卡片 -->
             <div class="kpi-grid">
                 <div class="kpi-card anim-card">
                     <div class="kpi-top-row">
@@ -392,8 +396,8 @@
                 </div>
             </div>
 
-            <!-- 左右分屏 + 右侧诊断标签页切换 -->
-            <div class="analytics-split">
+            <!-- 视图 A：原有左右分屏总览 -->
+            <div class="analytics-split" id="analytics-overview-pane">
                 <!-- 左栏 62%：专注的学生 PBD 成绩与批改表 -->
                 <div class="card anim-card split-table-card">
                     <div class="card-header">
@@ -423,7 +427,7 @@
                     </div>
                 </div>
 
-                <!-- 右栏 38%（粘性固定）：带标签页切换的班级诊断面板 -->
+                <!-- 右栏 38%：带标签页切换的班级诊断面板 -->
                 <div class="card anim-card split-diag-card">
                     <div class="diag-panel-header">
                         <span class="card-title">Class Diagnostic Overview</span>
@@ -433,7 +437,6 @@
                         </div>
                     </div>
 
-                    <!-- Tab 1：全班能力雷达图 -->
                     <div class="diag-tab-pane active" id="diag-pane-radar">
                         <div class="radar-subbar">
                             <div class="card-subtitle" id="radar-mode-hint">Combined average of selected class</div>
@@ -450,7 +453,6 @@
                         </div>
                     </div>
 
-                    <!-- Tab 2：全部 KSSR 单元进度条 -->
                     <div class="diag-tab-pane" id="diag-pane-topics">
                         <div class="radar-subbar">
                             <div class="card-subtitle">Sorted from weakest to strongest</div>
@@ -462,18 +464,37 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 视图 B（方案 C）：大考专用「全班 × 单元」红绿热力矩阵 -->
+            <div class="card anim-card heatmap-card" id="analytics-heatmap-pane" style="display:none;">
+                <div class="heatmap-header">
+                    <div>
+                        <span class="card-title">🔥 Student Mastery Heatmap Matrix (Student × KSSR Chapter)</span>
+                        <div class="card-subtitle">Read across to spot a student's weak spots; read down to group students for remedial class. Click any student to grade PBD.</div>
+                    </div>
+                    <div class="hm-legend">
+                        <span class="hm-legend-pill hm-red">&lt;65% Remedial</span>
+                        <span class="hm-legend-pill hm-amber">65–79% Developing</span>
+                        <span class="hm-legend-pill hm-green">≥80% Mastered</span>
+                    </div>
+                </div>
+
+                <div class="heatmap-scroll-wrap" id="heatmap-matrix-container">
+                    <div class="empty-bank">No student submissions found.</div>
+                </div>
+            </div>
         </div>
     </main>
 
-    <!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 ==================== -->
+    <!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 (方案 A + B) ==================== -->
     <div id="student-eval-modal" class="modal-overlay">
         <div class="modal-box xl">
-            <div class="card-header" style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:12px;">
+            <div class="card-header" style="border-bottom:1px solid var(--border-subtle); padding-bottom:12px; margin-bottom:12px;">
                 <div>
-                    <h2 id="eval-student-name" style="color:#0f172a; font-size:1.3rem;">Student Name</h2>
-                    <div id="eval-test-meta" style="font-size:0.8rem; color:#64748b; margin-top:2px;">Assessment Info</div>
+                    <h2 id="eval-student-name" style="color:var(--text-primary); font-size:1.3rem;">Student Name</h2>
+                    <div id="eval-test-meta" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">Assessment Info</div>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span id="eval-score-badge" class="pill-indigo" style="padding:6px 14px; font-size:0.88rem;">0/0 (0%)</span>
                     <button type="button" id="export-student-pdf-btn" class="btn-sm btn-add-q" style="padding:7px 12px;">📄 Export PDF</button>
                     <button type="button" id="close-eval-modal-btn" class="btn-sm btn-danger" style="padding:7px 12px;">✕ Close</button>
@@ -481,27 +502,37 @@
             </div>
 
             <div class="eval-grid">
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:16px; padding:18px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <strong style="color:#0f172a; font-size:0.92rem;">🕸️ Individual Diagnostic Radar</strong>
-                        <span style="font-size:0.73rem; color:#64748b;">Indigo = Student | Gray = Class Avg</span>
+                <!-- 左栏：方案 A (6 KSSR Themes) + 方案 B (Weakest 6) 智能切换雷达图 -->
+                <div class="eval-radar-panel">
+                    <div class="eval-radar-head">
+                        <div>
+                            <strong id="eval-radar-title" style="color:var(--text-primary); font-size:0.94rem;">🕸️ Individual Diagnostic Radar</strong>
+                            <div id="eval-radar-sub" style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">Indigo = Student | Dashed Gray = Class Avg</div>
+                        </div>
+                        <div class="mode-toggle" id="eval-radar-mode-group">
+                            <button type="button" class="mode-btn" id="eval-mode-themes" data-eval-mode="themes" style="display:none;">6 Themes</button>
+                            <button type="button" class="mode-btn active" id="eval-mode-weak6" data-eval-mode="weakest6">Weakest 6</button>
+                            <button type="button" class="mode-btn" id="eval-mode-all" data-eval-mode="all">All</button>
+                        </div>
                     </div>
-                    <div style="position:relative; height:350px;">
+                    <div style="position:relative; height:335px;">
                         <canvas id="student-radar-chart"></canvas>
                     </div>
+                    <div id="eval-diag-summary" class="eval-diag-summary"></div>
                 </div>
 
+                <!-- 右栏：顶部红区预警置顶 + 官方 PBD 评定 -->
                 <div>
-                    <div style="font-weight:700; color:#0f172a; font-size:0.92rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Tag</div>
+                    <div style="font-weight:700; color:var(--text-primary); font-size:0.92rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Chapter (Weakest First)</div>
                     <div class="eval-tag-scroll" id="eval-tag-list"></div>
 
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                            <strong style="color:#0f172a; font-size:0.92rem;">👩‍🏫 Teacher Official PBD Grade</strong>
-                            <span id="eval-ref-pbd" style="font-size:0.75rem; color:#64748b; font-weight:600;">System Ref: TP 4</span>
+                    <div class="eval-pbd-box">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+                            <strong style="color:var(--text-primary); font-size:0.92rem;">👩‍🏫 Teacher Official PBD Grade</strong>
+                            <span id="eval-ref-pbd" style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">System Ref: TP 4</span>
                         </div>
-                        <p style="font-size:0.76rem; color:#64748b; margin-bottom:8px;">
-                            Select the student's final Tahap Penguasaan (TP 1–TP 6) based on the radar chart evidence:
+                        <p style="font-size:0.76rem; color:var(--text-muted); margin-bottom:8px;">
+                            Select the student's final Tahap Penguasaan (TP 1–TP 6) based on the diagnostic evidence:
                         </p>
 
                         <div class="tp-selector-grid" id="eval-tp-selector">
@@ -515,7 +546,7 @@
 
                         <div class="form-group" style="margin-bottom:12px;">
                             <label class="form-label" style="font-size:0.82rem;">Teacher Remark / Feedback (Visible to Student)</label>
-                            <textarea id="eval-teacher-remark" class="form-control" style="min-height:64px; font-size:0.84rem;" placeholder="e.g. Strong in Money & Whole Numbers, needs more practice on Time conversion."></textarea>
+                            <textarea id="eval-teacher-remark" class="form-control" style="min-height:64px; font-size:0.84rem;" placeholder="e.g. Strong in Life Science; focus remedial on Eclipses and Force."></textarea>
                         </div>
 
                         <button type="button" id="save-pbd-grade-btn" class="submit-btn btn-green">
@@ -784,7 +815,7 @@
     <div id="ai-config-modal" class="modal-overlay">
         <div class="modal-box wide" style="max-width: 580px;">
             <div class="card-header" style="margin-bottom:12px;">
-                <h2 style="color:#0f172a; font-size:1.2rem;">✨ Configure Dual-AI Generation</h2>
+                <h2 style="color:var(--text-primary); font-size:1.2rem;">✨ Configure Dual-AI Generation</h2>
                 <button type="button" id="close-ai-config-btn" class="btn-sm btn-danger">✕</button>
             </div>
             <form id="ai-gen-form">
@@ -842,7 +873,7 @@
     <div id="ai-publish-modal" class="modal-overlay">
         <div class="modal-box wide" style="max-width: 540px;">
             <div class="card-header" style="margin-bottom:12px;">
-                <h2 style="color:#0f172a; font-size:1.2rem;">🚀 Publish or Save AI Questions</h2>
+                <h2 style="color:var(--text-primary); font-size:1.2rem;">🚀 Publish or Save AI Questions</h2>
                 <button type="button" id="close-ai-publish-btn" class="btn-sm btn-danger">✕</button>
             </div>
 
