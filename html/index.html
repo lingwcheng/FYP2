@@ -3,104 +3,390 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EduSphere - Landing Page</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-        body { background: linear-gradient(135deg, #e0f0ff 0%, #f0f4ff 40%, #f3e7ff 100%); min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
-        .navbar { width: 90%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; padding: 30px 0; }
-        .logo { font-size: 1.5rem; font-weight: 800; color: #1a202c; display: flex; align-items: center; gap: 10px; }
-        .nav-links { display: flex; gap: 40px; align-items: center; }
-        .nav-links a { text-decoration: none; color: #4a5568; font-weight: 500; font-size: 1rem; transition: color 0.3s; position: relative; }
-        .nav-links a.active { color: #4318FF; font-weight: 600; }
-        .nav-links a.active::after { content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; background-color: #4318FF; border-radius: 50%; }
-        .nav-links a:hover { color: #4318FF; }
-        .login-btn { padding: 10px 25px; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 20px; color: #4318FF; font-weight: 600; cursor: pointer; backdrop-filter: blur(10px); transition: all 0.3s; display: flex; align-items: center; gap: 5px; }
-        .login-btn:hover { background: #4318FF; color: #fff; }
-        .hero { text-align: center; margin-top: 40px; margin-bottom: 50px; }
-        .hero h1 { font-size: 4.5rem; font-weight: 800; line-height: 1.1; color: #111827; margin-bottom: 20px; }
-        .gradient-text { background: linear-gradient(90deg, #4318FF, #8A2BE2); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-        .hero p { font-size: 1.1rem; color: #4b5563; max-width: 600px; margin: 0 auto; line-height: 1.6; }
-        .cards-container { display: flex; gap: 30px; width: 90%; max-width: 1200px; justify-content: center; margin-bottom: 60px; }
-        .glass-card { background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.05); border-radius: 30px; width: 550px; height: 380px; padding: 40px; display: flex; justify-content: space-between; position: relative; overflow: hidden; transition: transform 0.4s ease, box-shadow 0.4s ease; }
-        .glass-card:hover { transform: translateY(-10px); box-shadow: 0 30px 60px rgba(67, 24, 255, 0.1); }
-        .card-content { width: 50%; z-index: 2; display: flex; flex-direction: column; justify-content: center; }
-        .card-content h3 { font-size: 1.2rem; color: #4b5563; font-weight: 500; }
-        .card-content h2 { font-size: 2.8rem; font-weight: 800; color: #1e3a8a; margin-bottom: 20px; position: relative; }
-        .card-content h2::after { content: ''; position: absolute; bottom: -5px; left: 0; width: 40px; height: 4px; background: #4318FF; border-radius: 2px; }
-        .student-card h2 { color: #5b21b6; }
-        .student-card h2::after { background: #8A2BE2; }
-        .card-content p { color: #4b5563; font-size: 1rem; line-height: 1.6; margin-bottom: 30px; }
-        .card-btn { padding: 12px 25px; border: none; border-radius: 12px; font-size: 1rem; font-weight: 600; color: white; cursor: pointer; width: fit-content; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); transition: all 0.3s; }
-        .btn-blue { background: #4318FF; }
-        .btn-purple { background: #8A2BE2; }
-        .card-btn:hover { opacity: 0.9; transform: translateX(5px); }
-        .card-image { position: absolute; right: -20px; bottom: -10px; width: 55%; height: 110%; display: flex; align-items: flex-end; z-index: 1; }
-        .card-image img { width: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 20px 20px rgba(0,0,0,0.15)); transition: transform 0.4s ease; }
-        .glass-card:hover .card-image img { transform: scale(1.05); }
-        .features { display: flex; gap: 40px; width: 90%; max-width: 1200px; justify-content: space-between; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(10px); padding: 20px 40px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.6); margin-bottom: 50px; }
-        .feature-item { display: flex; align-items: center; gap: 15px; }
-        .feature-icon { width: 45px; height: 45px; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #4318FF; font-size: 1.5rem; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
-        .feature-text h4 { font-size: 0.95rem; color: #111827; font-weight: 700; }
-        .feature-text p { font-size: 0.8rem; color: #6b7280; }
-    </style>
+    <title>EduSphere — Upper Primary KSSR Diagnostic Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/index.css">
 </head>
 <body>
+    <!-- 顶部极光流动饰条 -->
+    <div class="top-aurora-bar"></div>
 
-    <nav class="navbar">
-        <div class="logo">
-            <span style="color:#4318FF;">Edu</span>Sphere
-        </div>
-        <div class="nav-links">
-            <a href="#" class="active">Home</a>
-            <a href="#">Courses</a>
-            <a href="#">About Us</a>
-            <a href="#">Pricing</a>
-            <a href="#">Contact</a>
-        </div>
-        <button class="login-btn" onclick="window.location.href='login.html'">Login &rarr;</button>
-    </nav>
+    <!-- 饱和度更高的流体极光背景 + 漂浮数理线稿图标 -->
+    <div class="ambient-canvas" aria-hidden="true">
+        <div class="fluid-orb orb-1"></div>
+        <div class="fluid-orb orb-2"></div>
+        <div class="fluid-orb orb-3"></div>
+        <div class="fluid-orb orb-4"></div>
+        <div class="ambient-grid"></div>
 
-    <header class="hero">
-        <h1>Where Learning <br> <span class="gradient-text">Meets Inspiration</span></h1>
-        <p>Join a dynamic community of educators and learners<br>shaping the future together.</p>
+        <!-- 漂浮数理器具线稿（烧瓶 / 圆规 / 直尺 / 原子 / π） -->
+        <svg class="stem-doodle d-flask" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 8h16M27 8v15l-13 24a6 6 0 0 0 5.3 9h25.4a6 6 0 0 0 5.3-9L37 23V8"/>
+            <path d="M18 42h28"/><circle cx="28" cy="48" r="2"/><circle cx="37" cy="46" r="1.5"/>
+        </svg>
+        <svg class="stem-doodle d-compass" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="32" cy="14" r="5"/><path d="M32 6v3M29 18L15 56M35 18l14 38"/>
+            <path d="M18 38a22 22 0 0 0 28 0"/>
+        </svg>
+        <svg class="stem-doodle d-ruler" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="22" width="48" height="20" rx="4" transform="rotate(-24 32 32)"/>
+            <path d="M19 29l2.5 5M27 25.5l2.5 5M35 22l2.5 5M43 18.5l2.5 5"/>
+        </svg>
+        <svg class="stem-doodle d-atom" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+            <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(30 32 32)"/>
+            <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(-30 32 32)"/>
+            <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(90 32 32)"/>
+            <circle cx="32" cy="32" r="3.5" fill="currentColor"/>
+        </svg>
+        <svg class="stem-doodle d-pi" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 20h36M24 20v26c0 3-2 5-4 5M40 20v22c0 5 3 8 8 6"/>
+        </svg>
+    </div>
+
+    <!-- ==================== 悬浮毛玻璃导航栏 ==================== -->
+    <header class="navbar">
+        <a href="index.html" class="brand">
+            <span class="logo-orb">🛡️</span>
+            <span class="brand-name">EduSphere</span>
+        </a>
+
+        <div class="nav-pill-tag">
+            <span class="live-dot"></span>
+            Upper Primary KSSR • Mathematics &amp; Science
+        </div>
+
+        <button type="button" class="nav-signin-btn" onclick="window.location.href='login.html'">
+            Sign In &rarr;
+        </button>
     </header>
 
-    <main class="cards-container">
-        
-        <div class="glass-card teacher-card">
-            <div class="card-content">
-                <h3>I AM A</h3>
-                <h2>TEACHER</h2>
-                <p>Empower minds.<br>Share knowledge.<br>Shape the future.</p>
-                <button class="card-btn btn-blue" onclick="window.location.href='login.html?role=teacher'">Join Now &rarr;</button>
-            </div>
-            <div class="card-image">
-                <img src="https://cdn3d.iconscout.com/3d/premium/thumb/teacher-holding-book-5353549-4468817.png" alt="3D Teacher">
-            </div>
-        </div>
-
-        <div class="glass-card student-card">
-            <div class="card-content">
-                <h3>I AM A</h3>
-                <h2>STUDENT</h2>
-                <p>Explore new ideas.<br>Learn with purpose.<br>Achieve your goals.</p>
-                <button class="card-btn btn-purple" onclick="window.location.href='login.html?role=student'">Join Now &rarr;</button>
-            </div>
-            <div class="card-image">
-                <img src="https://cdn3d.iconscout.com/3d/premium/thumb/student-learning-online-4456578-3712398.png" alt="3D Student">
-            </div>
-        </div>
-
-    </main>
-
-    <section class="features">
-        <div class="feature-item"><div class="feature-icon">👩‍🏫</div><div class="feature-text"><h4>Expert Instructors</h4><p>Learn from industry professionals</p></div></div>
-        <div class="feature-item"><div class="feature-icon">💬</div><div class="feature-text"><h4>Interactive Learning</h4><p>Engage in live sessions</p></div></div>
-        <div class="feature-item"><div class="feature-icon">🛡️</div><div class="feature-text"><h4>Certified Courses</h4><p>Earn certificates & boost career</p></div></div>
-        <div class="feature-item"><div class="feature-icon">📊</div><div class="feature-text"><h4>Track Progress</h4><p>Monitor your growth</p></div></div>
+    <!-- ==================== Hero 主标题 ==================== -->
+    <section class="hero">
+        <div class="hero-badge">✨ Upper Primary STEM Assessment &amp; PBD Ecosystem</div>
+        <h1>
+            Smart KSSR Diagnostics,<br>
+            <span class="gradient-text">Built for Every Classroom</span>
+        </h1>
+        <p>
+            AI-verified question banks, adaptive competency analytics, and official PBD grading in one fluid platform for Upper Primary teachers and students.
+        </p>
     </section>
 
+    <!-- ==================== 双角色入口卡片（深蓝教师端 + 磨砂学生端） ==================== -->
+    <main class="portal-grid">
+        <!-- 左卡：Teacher Portal -->
+        <article class="portal-card teacher-card">
+            <div class="card-glow-layer" aria-hidden="true"></div>
+
+            <div class="card-left">
+                <span class="role-pill role-pill-dark">👩‍🏫 For Educators</span>
+                <h2>Teacher Portal</h2>
+                <ul class="portal-bullets">
+                    <li>Dual-AI Question Verification (Gemini &amp; Groq)</li>
+                    <li>Class Heatmap &amp; Adaptive Radar Analytics</li>
+                    <li>Official PBD TP 1–TP 6 Grading &amp; A4 PDF</li>
+                </ul>
+                <button type="button" class="btn-portal btn-indigo" onclick="window.location.href='login.html?role=teacher'">
+                    Enter Teacher Portal &rarr;
+                </button>
+            </div>
+
+            <div class="card-visual" aria-hidden="true">
+                <div class="radar-mini-card">
+                    <span class="mini-float-pill pill-tl">✨ Dual-AI Verified</span>
+                    <span class="mini-float-pill pill-br">TP 5 • 84%</span>
+
+                    <svg viewBox="0 0 180 180" class="mini-radar-svg">
+                        <defs>
+                            <linearGradient id="radarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#818cf8" stop-opacity="0.62"/>
+                                <stop offset="100%" stop-color="#10b981" stop-opacity="0.35"/>
+                            </linearGradient>
+                            <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.4"/>
+                                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon points="90,20 150,55 150,125 90,160 30,125 30,55" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+                        <polygon points="90,44 130,67 130,113 90,136 50,113 50,67" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>
+                        <polygon points="90,67 110,79 110,101 90,113 70,101 70,79" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1"/>
+                        <line x1="90" y1="20" x2="90" y2="160" stroke="rgba(148,163,184,0.15)"/>
+                        <line x1="30" y1="55" x2="150" y2="125" stroke="rgba(148,163,184,0.15)"/>
+                        <line x1="150" y1="55" x2="30" y2="125" stroke="rgba(148,163,184,0.15)"/>
+
+                        <g class="radar-sweep">
+                            <path d="M90,90 L90,20 A70,70 0 0,1 150,55 Z" fill="url(#sweepGrad)"/>
+                        </g>
+
+                        <g class="radar-poly-pulse">
+                            <polygon points="90,30 142,60 130,114 90,142 46,110 54,64" fill="url(#radarGrad)" stroke="#38bdf8" stroke-width="2"/>
+                            <circle cx="90" cy="30" r="3.5" fill="#34d399"/>
+                            <circle cx="142" cy="60" r="3.5" fill="#34d399"/>
+                            <circle cx="130" cy="114" r="3.5" fill="#fbbf24"/>
+                            <circle cx="90" cy="142" r="3.5" fill="#818cf8"/>
+                            <circle cx="46" cy="110" r="3.5" fill="#f87171"/>
+                            <circle cx="54" cy="64" r="3.5" fill="#38bdf8"/>
+                        </g>
+                    </svg>
+                    <div class="visual-caption-dark">Live KSSR Competency Radar</div>
+                </div>
+            </div>
+        </article>
+
+        <!-- 右卡：Student Portal -->
+        <article class="portal-card student-card">
+            <div class="card-left">
+                <span class="role-pill role-pill-light">🧑‍🎓 For Learners</span>
+                <h2>Student Portal</h2>
+                <ul class="portal-bullets">
+                    <li>Join Assessments via 6-Digit Test PIN</li>
+                    <li>Self-Practice Upper Primary KSSR Bank</li>
+                    <li>AI Misconception Remedial &amp; Step-by-Step Help</li>
+                </ul>
+                <button type="button" class="btn-portal btn-emerald" onclick="window.location.href='login.html?role=student'">
+                    Enter Student Portal &rarr;
+                </button>
+            </div>
+
+            <div class="card-visual" aria-hidden="true">
+                <div class="pin-mini-card">
+                    <div class="pin-sheen"></div>
+                    <div class="pin-mini-badge">✓ Verified PIN</div>
+                    <div class="pin-mini-label">Assessment Code</div>
+                    <div class="pin-mini-digits">
+                        <span>1</span><span>1</span><span>8</span><span>8</span><span>6</span><span>0</span>
+                    </div>
+                    <div class="pin-mini-progress">
+                        <div class="pin-mini-bar"></div>
+                    </div>
+                    <div class="pin-mini-foot">
+                        <span class="focus-pulse-dot"></span> Focus Mode Ready
+                    </div>
+                </div>
+            </div>
+        </article>
+    </main>
+
+    <!-- ==================== 底部动态功能演示栏（悬停预览动画，绝不跳转） ==================== -->
+    <section class="features-showcase" id="features-showcase" aria-label="Platform Highlights">
+        <div class="features-row" id="features-row">
+            <div class="feature-item active" tabindex="0" data-feature="ai-bank">
+                <div class="feature-icon icon-indigo">🤖</div>
+                <div class="feature-text">
+                    <h4>Dual-AI Verified Bank</h4>
+                    <p>Syllabus cross-checked</p>
+                </div>
+                <div class="tab-progress-bar"></div>
+            </div>
+
+            <div class="feature-item" tabindex="0" data-feature="pin-focus">
+                <div class="feature-icon icon-cyan">🔑</div>
+                <div class="feature-text">
+                    <h4>6-Digit PIN &amp; Focus Mode</h4>
+                    <p>Secure test entry &amp; integrity</p>
+                </div>
+                <div class="tab-progress-bar"></div>
+            </div>
+
+            <div class="feature-item" tabindex="0" data-feature="analytics">
+                <div class="feature-icon icon-violet">📊</div>
+                <div class="feature-text">
+                    <h4>Radar &amp; Heatmap Matrix</h4>
+                    <p>KSSR competency tracking</p>
+                </div>
+                <div class="tab-progress-bar"></div>
+            </div>
+
+            <div class="feature-item" tabindex="0" data-feature="pbd-remedial">
+                <div class="feature-icon icon-emerald">✅</div>
+                <div class="feature-text">
+                    <h4>Official PBD &amp; AI Remedial</h4>
+                    <p>TP 1–TP 6 &amp; mistake coaching</p>
+                </div>
+                <div class="tab-progress-bar"></div>
+            </div>
+        </div>
+
+        <!-- 升级版：左文字介绍 + 右动态实时演示微件（不设任何跳转链接） -->
+        <div class="feature-stage" id="feature-stage">
+            <div class="feature-stage-copy">
+                <div class="stage-meta-row">
+                    <span class="preview-role-tag" id="fp-tag">For Educators</span>
+                    <span class="preview-hint-note">Hover or tap any feature above to preview</span>
+                </div>
+                <h3 id="fp-title">Two-Stage AI Drafting &amp; Syllabus Verification</h3>
+                <p id="fp-desc">
+                    Gemini drafts Upper Primary KSSR Mathematics &amp; Science questions while Groq independently verifies calculations and syllabus fit before teachers approve them into the Cloud Bank.
+                </p>
+                <div class="fp-pills" id="fp-pills">
+                    <span>✓ Human-in-the-Loop</span>
+                    <span>✓ Protected FIFO Bank</span>
+                    <span>✓ Zero Syllabus Drift</span>
+                </div>
+            </div>
+
+            <!-- 4 个对应的动态微缩演示动画 -->
+            <div class="feature-stage-visual" id="feature-stage-visual" aria-hidden="true">
+                <!-- 动画 1：Dual-AI 流光校验管道 -->
+                <div class="demo-scene active" data-scene="ai-bank">
+                    <div class="ai-pipe-flow">
+                        <div class="pipe-node node-gem">
+                            <span class="pn-icon">✨</span>
+                            <div><strong>Gemini</strong><small>Drafts Qs</small></div>
+                        </div>
+                        <div class="pipe-beam"><span class="beam-pulse"></span></div>
+                        <div class="pipe-node node-groq">
+                            <span class="pn-icon">🔍</span>
+                            <div><strong>Groq</strong><small>Verifies</small></div>
+                        </div>
+                        <div class="pipe-beam"><span class="beam-pulse delay-1"></span></div>
+                        <div class="pipe-node node-ok">
+                            <span class="pn-icon">✓</span>
+                            <div><strong>Approved</strong><small>Cloud Bank</small></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 动画 2：PIN 与 3-Strike 护盾 -->
+                <div class="demo-scene" data-scene="pin-focus">
+                    <div class="pin-shield-demo">
+                        <div class="ps-pin-row">
+                            <span class="ps-digit d1">4</span>
+                            <span class="ps-digit d2">7</span>
+                            <span class="ps-digit d3">2</span>
+                            <span class="ps-digit d4">9</span>
+                            <span class="ps-digit d5">2</span>
+                            <span class="ps-digit d6">4</span>
+                        </div>
+                        <div class="ps-status-row">
+                            <span class="ps-pill ps-green"><span class="focus-pulse-dot"></span> Focus Shield: 0/3</span>
+                            <span class="ps-pill ps-amber">⏱️ 14:25 Left</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 动画 3：红绿热力矩阵扫描 -->
+                <div class="demo-scene" data-scene="analytics">
+                    <div class="mini-hm-demo">
+                        <div class="hm-scan-line"></div>
+                        <div class="hm-demo-grid">
+                            <span class="mhm-hd">Student</span><span class="mhm-hd">Force</span><span class="mhm-hd">Eclipses</span><span class="mhm-hd">Humans</span>
+                            <span class="mhm-name">Ali</span><span class="mhm-c c-red">40%</span><span class="mhm-c c-red">33%</span><span class="mhm-c c-green">92%</span>
+                            <span class="mhm-name">Siti</span><span class="mhm-c c-amber">68%</span><span class="mhm-c c-red">45%</span><span class="mhm-c c-green">95%</span>
+                            <span class="mhm-name">Mei</span><span class="mhm-c c-green">85%</span><span class="mhm-c c-amber">72%</span><span class="mhm-c c-green">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 动画 4：PBD TP 1–6 点亮与 AI 错因气泡 -->
+                <div class="demo-scene" data-scene="pbd-remedial">
+                    <div class="pbd-rem-demo">
+                        <div class="pbd-tp-bar">
+                            <span>TP 1</span><span>TP 2</span><span>TP 3</span><span>TP 4</span><span class="tp-lit">TP 5 ✓</span><span>TP 6</span>
+                        </div>
+                        <div class="rem-bubble">
+                            <span class="rem-spark">🤖</span>
+                            <div>
+                                <strong>AI Misconception Coach</strong>
+                                <small>Step-by-step fix &amp; quick tip for every wrong answer</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="landing-footer">
+        EduSphere • Upper Primary KSSR Diagnostic &amp; PBD Assessment Platform
+    </footer>
+
+    <script>
+        const FEATURE_DETAILS = {
+            "ai-bank": {
+                tag: "For Educators",
+                title: "Two-Stage AI Drafting & Syllabus Verification",
+                desc: "Gemini drafts Upper Primary KSSR Mathematics & Science questions while Groq independently verifies calculations and syllabus fit before teachers approve them into the Cloud Bank.",
+                pills: ["✓ Human-in-the-Loop", "✓ Protected FIFO Bank", "✓ Math & Science"]
+            },
+            "pin-focus": {
+                tag: "Classroom & Exam Ready",
+                title: "Instant 6-Digit PIN Join & Distraction-Free Focus Mode",
+                desc: "Teachers launch quizzes with a 6-digit PIN and optional timer. Students enter a clean Focus Mode with 3-strike tab-switch monitoring during formal tests.",
+                pills: ["✓ Zero-Friction Join", "✓ 3-Strike Anti-Cheat", "✓ Untimed Practice Mode"]
+            },
+            "analytics": {
+                tag: "Adaptive Diagnostics",
+                title: "Smart Radar, Difficulty Bars & Class Heatmap Matrix",
+                desc: "Charts adapt automatically: difficulty bars for 1-chapter quizzes, 6-theme KSSR radars for full exams, and a red/green Heatmap Matrix to form remedial groups in seconds.",
+                pills: ["✓ Weakest-First Sorting", "✓ 6 KSSR Themes", "✓ One-Click Grouping"]
+            },
+            "pbd-remedial": {
+                tag: "Teachers & Students",
+                title: "Official PBD TP 1–TP 6 Grading & AI Mistake Coaching",
+                desc: "Teachers assign official Tahap Penguasaan bands with printable A4 PDF reports, while students receive tailored AI explanations showing why they picked a wrong option.",
+                pills: ["✓ Printable A4 PDF", "✓ Multi-Language UI", "✓ Instant AI Remedial"]
+            }
+        };
+
+        const showcaseEl = document.getElementById("features-showcase");
+        const featureItems = Array.from(document.querySelectorAll("#features-row .feature-item"));
+        const scenes = document.querySelectorAll("#feature-stage-visual .demo-scene");
+        const stageEl = document.getElementById("feature-stage");
+        const fpTagEl = document.getElementById("fp-tag");
+        const fpTitleEl = document.getElementById("fp-title");
+        const fpDescEl = document.getElementById("fp-desc");
+        const fpPillsEl = document.getElementById("fp-pills");
+
+        let currentIdx = 0;
+        let autoTimer = null;
+        let isHovered = false;
+
+        function activateFeatureByIndex(idx) {
+            const item = featureItems[idx];
+            if (!item) return;
+            const key = item.dataset.feature;
+            const info = FEATURE_DETAILS[key];
+            if (!info) return;
+
+            currentIdx = idx;
+            featureItems.forEach((el, i) => el.classList.toggle("active", i === idx));
+            scenes.forEach((sc) => sc.classList.toggle("active", sc.dataset.scene === key));
+
+            stageEl.classList.remove("fade-swap");
+            void stageEl.offsetWidth;
+            fpTagEl.textContent = info.tag;
+            fpTitleEl.textContent = info.title;
+            fpDescEl.textContent = info.desc;
+            fpPillsEl.innerHTML = info.pills.map((p) => `<span>${p}</span>`).join("");
+            stageEl.classList.add("fade-swap");
+        }
+
+        function startAutoCycle() {
+            clearInterval(autoTimer);
+            autoTimer = setInterval(() => {
+                if (!isHovered) {
+                    activateFeatureByIndex((currentIdx + 1) % featureItems.length);
+                }
+            }, 5200);
+        }
+
+        featureItems.forEach((item, idx) => {
+            item.addEventListener("mouseenter", () => {
+                if (idx !== currentIdx) activateFeatureByIndex(idx);
+            });
+            item.addEventListener("focus", () => {
+                if (idx !== currentIdx) activateFeatureByIndex(idx);
+            });
+            item.addEventListener("click", () => {
+                activateFeatureByIndex(idx);
+            });
+        });
+
+        showcaseEl.addEventListener("mouseenter", () => { isHovered = true; });
+        showcaseEl.addEventListener("mouseleave", () => { isHovered = false; });
+
+        startAutoCycle();
+    </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// === js/student.js (云端完整版：PIN 码考场 + System Bank 自测 + PBD 成绩 + EN/BM/中文 UI 切换与深浅主题) ===
+// === js/student.js (云端完整版：PIN 码考场 + System Bank 自测 + 弱项自动带入 + PBD 成绩 + EN/BM/中文 UI 与深浅主题) ===
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
@@ -90,6 +90,7 @@ const I18N = {
         startPracticeBtn: "Start Custom Practice →",
         poolSelectOne: "Select at least 1 topic above",
         poolAvail: (n) => `${n} questions available`,
+        weakBannerMsg: (n, sub) => `🎯 Auto-selected ${n} weak ${sub} topic${n > 1 ? "s" : ""} from your diagnostic report. Tap "Start Custom Practice" below!`,
         bcResults: "Student Portal / Results & PBD",
         resultsTitle: "My Results & Teacher PBD Grades",
         resultsSub: "Check your scores, read your teacher's TP 1–TP 6 remarks, and review mistakes with AI Remedial.",
@@ -165,6 +166,7 @@ const I18N = {
         startPracticeBtn: "Mula Latihan →",
         poolSelectOne: "Pilih sekurang-kurangnya 1 topik di atas",
         poolAvail: (n) => `${n} soalan tersedia`,
+        weakBannerMsg: (n, sub) => `🎯 ${n} topik lemah ${sub} daripada laporan diagnostik anda telah dipilih secara automatik. Tekan "Mula Latihan" di bawah!`,
         bcResults: "Portal Murid / Keputusan & PBD",
         resultsTitle: "Keputusan & Tahap PBD Guru",
         resultsSub: "Semak markah anda, baca ulasan TP 1–TP 6 guru, dan ulang kaji kesilapan dengan Pemulihan AI.",
@@ -240,6 +242,7 @@ const I18N = {
         startPracticeBtn: "开始练习 →",
         poolSelectOne: "请先在上方至少选 1 个单元",
         poolAvail: (n) => `题库共有 ${n} 题可用`,
+        weakBannerMsg: (n, sub) => `🎯 已根据你的诊断报告，自动为你勾选了 ${n} 个 ${sub} 薄弱单元，直接点下方“开始练习”即可！`,
         bcResults: "学生空间 / 成绩与 PBD",
         resultsTitle: "我的成绩与老师 PBD 评语",
         resultsSub: "查看每次测验分数、老师评定的 TP 1–TP 6 等级，并针对错题做 AI 补强练习。",
@@ -291,6 +294,7 @@ let matchedAssessment = null;
 let practiceSubject = "Mathematics";
 let selectedPracticeTags = new Set();
 let resultsFilter = "ALL";
+let prefilledWeakInfo = null; // 记录从报告页带入的弱项信息，供切语言时实时刷新提示条
 const MAX_PRACTICE_QUESTIONS = 40;
 
 // DOM 引用
@@ -355,6 +359,7 @@ function applyLanguage() {
         if (typeof val === "string") el.textContent = val;
     });
     updatePracticePoolHint();
+    renderWeakPrefillBanner();
     renderProgressSnapshot();
     renderStudentResults();
     if (matchedAssessment) {
@@ -469,6 +474,7 @@ async function loadCloudStudentData() {
 
         renderProgressSnapshot();
         renderPracticeTopics();
+        applyWeakTopicsPrefill();
         renderStudentResults();
     } catch (err) {
         console.error("Student cloud load error:", err);
@@ -603,7 +609,7 @@ startPinExamBtn.addEventListener("click", () => {
     window.location.href = `quiz.html?mode=assessment&pin=${encodeURIComponent(matchedAssessment.pin)}`;
 });
 
-// ================= 3. 视图 2：云端标签自测练习（仅 System Bank） =================
+// ================= 3. 视图 2：云端标签自测练习（含报告页弱项自动带入） =================
 function selectPracticeSubject(subject) {
     practiceSubject = subject;
     selectedPracticeTags.clear();
@@ -616,8 +622,79 @@ function selectPracticeSubject(subject) {
     renderPracticeTopics();
 }
 
-mathCardEl.addEventListener("click", () => selectPracticeSubject("Mathematics"));
-scienceCardEl.addEventListener("click", () => selectPracticeSubject("Science"));
+mathCardEl.addEventListener("click", () => {
+    prefilledWeakInfo = null;
+    renderWeakPrefillBanner();
+    selectPracticeSubject("Mathematics");
+});
+
+scienceCardEl.addEventListener("click", () => {
+    prefilledWeakInfo = null;
+    renderWeakPrefillBanner();
+    selectPracticeSubject("Science");
+});
+
+// 接收 report.html 传来的薄弱单元并自动勾选
+function applyWeakTopicsPrefill() {
+    const raw = sessionStorage.getItem("edusphere_weak_practice");
+    if (!raw) return;
+    sessionStorage.removeItem("edusphere_weak_practice");
+
+    try {
+        const payload = JSON.parse(raw);
+        const targetSub = payload?.subject === "Science" ? "Science" : "Mathematics";
+        const validTagSet = new Set(KSSR_TAGS[targetSub] || []);
+        const validTags = (payload?.tags || []).filter((tag) => validTagSet.has(tag));
+
+        if (validTags.length === 0) return;
+
+        switchView("view-practice");
+        selectPracticeSubject(targetSub);
+        validTags.forEach((tag) => selectedPracticeTags.add(tag));
+        renderPracticeTopics();
+
+        // 若可用题数小于当前默认题数，自动调到可用上限避免多余确认框
+        const availPool = getMatchingPracticeQuestions().length;
+        const currentDesired = parseInt(practiceQCountEl.value, 10) || 10;
+        if (availPool > 0 && availPool < currentDesired) {
+            practiceQCountEl.value = availPool;
+            syncPresetButtons(availPool);
+        }
+
+        prefilledWeakInfo = { count: validTags.length, subject: targetSub };
+        renderWeakPrefillBanner();
+    } catch (err) {
+        console.warn("Weak topics prefill skipped:", err);
+    }
+}
+
+function renderWeakPrefillBanner() {
+    const existing = document.getElementById("weak-prefill-banner");
+    if (!prefilledWeakInfo || !subtopicsContainerEl) {
+        existing?.remove();
+        return;
+    }
+
+    let banner = existing;
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "weak-prefill-banner";
+        banner.style.cssText =
+            "display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; margin-bottom:12px; border-radius:12px; background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.35); font-size:0.84rem; font-weight:600; line-height:1.45;";
+        subtopicsContainerEl.parentNode.insertBefore(banner, subtopicsContainerEl);
+    }
+
+    const msg = t("weakBannerMsg")(prefilledWeakInfo.count, prefilledWeakInfo.subject);
+    banner.innerHTML = `
+        <span>${escapeHtml(msg)}</span>
+        <button type="button" id="close-weak-banner-btn" style="border:none; background:transparent; color:inherit; opacity:0.75; cursor:pointer; font-size:0.95rem; font-weight:700; padding:2px 6px;" title="Dismiss">✕</button>
+    `;
+
+    banner.querySelector("#close-weak-banner-btn")?.addEventListener("click", () => {
+        prefilledWeakInfo = null;
+        renderWeakPrefillBanner();
+    });
+}
 
 function renderPracticeTopics() {
     const tags = KSSR_TAGS[practiceSubject] || [];
@@ -645,6 +722,8 @@ document.getElementById("select-all-topics-btn")?.addEventListener("click", () =
 });
 
 document.getElementById("clear-topics-btn")?.addEventListener("click", () => {
+    prefilledWeakInfo = null;
+    renderWeakPrefillBanner();
     selectedPracticeTags.clear();
     renderPracticeTopics();
 });

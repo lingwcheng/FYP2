@@ -3,112 +3,235 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - EduSphere</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Sign In - EduSphere</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/login.css">
-    <style>
-        .mode-tabs {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            background: #f1f5f9;
-            padding: 4px;
-            border-radius: 12px;
-            margin-bottom: 18px;
-        }
-        .mode-tab {
-            border: none;
-            background: transparent;
-            padding: 9px;
-            border-radius: 9px;
-            font-weight: 600;
-            font-size: 0.88rem;
-            color: #64748b;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .mode-tab.active {
-            background: #ffffff;
-            color: #4f46e5;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-        .role-selector {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 18px;
-        }
-        .role-btn {
-            padding: 10px;
-            border-radius: 10px;
-            border: 1.5px solid #cbd5e1;
-            background: #f8fafc;
-            color: #475569;
-            font-weight: 600;
-            font-size: 0.86rem;
-            cursor: pointer;
-            transition: 0.18s;
-        }
-        .role-btn.active {
-            border-color: #7e22ce;
-            background: #faf5ff;
-            color: #7e22ce;
-            box-shadow: 0 4px 12px rgba(126, 34, 206, 0.12);
-        }
-        .field-hint {
-            font-size: 0.74rem;
-            color: #64748b;
-            margin-top: 4px;
-            display: block;
-        }
-    </style>
 </head>
 <body>
-    <div class="login-card">
-        <div class="logo">🛡️ EduSphere</div>
-        <p id="auth-subtitle" style="color: #64748b; margin-bottom: 18px;">Sign in with your Name & Class</p>
+    <div class="top-aurora-bar"></div>
 
-        <!-- 登录 / 注册切换 -->
-        <div class="mode-tabs">
-            <button type="button" class="mode-tab active" data-mode="login">Sign In</button>
-            <button type="button" class="mode-tab" data-mode="register">Create Account</button>
-        </div>
+    <div class="auth-split">
+        <!-- ==================== 左半屏：流体极光 + 漂浮数理器具 + 师生双端联动舞台 ==================== -->
+        <aside class="brand-panel">
+            <!-- 动态极光波纹 + 科技网格 + 数学科学线稿图标 -->
+            <div class="brand-ambient" aria-hidden="true">
+                <div class="auth-orb auth-orb-1"></div>
+                <div class="auth-orb auth-orb-2"></div>
+                <div class="auth-orb auth-orb-3"></div>
+                <div class="aurora-ribbon"></div>
+                <div class="brand-grid"></div>
 
-        <!-- 身份选择 -->
-        <div class="role-selector">
-            <button type="button" class="role-btn active" data-role="student">👨‍🎓 Student</button>
-            <button type="button" class="role-btn" data-role="teacher">👩‍🏫 Teacher</button>
-        </div>
+                <!-- 烧瓶（科学） -->
+                <svg class="stem-icon si-flask" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M24 8h16M27 8v15l-13 24a6 6 0 0 0 5.3 9h25.4a6 6 0 0 0 5.3-9L37 23V8"/>
+                    <path d="M18 42h28"/><circle cx="28" cy="48" r="2"/><circle cx="38" cy="46" r="1.5"/>
+                </svg>
 
-        <form id="login-form">
-            <div class="input-group">
-                <label id="name-label" for="auth-name">Student Full Name</label>
-                <input type="text" id="auth-name" placeholder="e.g. Ali bin Abu" required autocomplete="off">
+                <!-- 圆规（数学） -->
+                <svg class="stem-icon si-compass" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="32" cy="14" r="5"/><path d="M32 6v3M29 18L15 56M35 18l14 38"/>
+                    <path d="M18 38a22 22 0 0 0 28 0"/>
+                </svg>
+
+                <!-- 直尺（数学） -->
+                <svg class="stem-icon si-ruler" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="8" y="22" width="48" height="20" rx="4" transform="rotate(-28 32 32)"/>
+                    <path d="M18 30l3 5M26 26l3 5M34 22l3 5M42 18l3 5"/>
+                </svg>
+
+                <!-- 原子模型（科学） -->
+                <svg class="stem-icon si-atom" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(30 32 32)"/>
+                    <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(-30 32 32)"/>
+                    <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(90 32 32)"/>
+                    <circle cx="32" cy="32" r="3.5" fill="currentColor"/>
+                </svg>
+
+                <!-- 三角板/量角器（数学） -->
+                <svg class="stem-icon si-triangle" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="10,54 10,10 54,54"/>
+                    <polygon points="20,44 20,28 36,44"/>
+                    <path d="M10 22h4M10 32h4M10 42h4"/>
+                </svg>
+
+                <!-- 数学符号 π -->
+                <svg class="stem-icon si-pi" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 20h36M24 20v26c0 3-2 5-4 5M40 20v22c0 5 3 8 8 6"/>
+                </svg>
             </div>
 
-            <div class="input-group" id="class-group">
-                <label for="auth-class">Class</label>
-                <input type="text" id="auth-class" placeholder="e.g. 6A, 6B, 6 Melati" required autocomplete="off">
-                <span class="field-hint">Used to group your test results for your teacher.</span>
+            <!-- 居中的内容约束壳（防止超宽屏拉散留白） -->
+            <div class="brand-inner">
+                <a href="index.html" class="brand-top">
+                    <span class="logo-orb">🛡️</span>
+                    <span class="brand-wordmark">EduSphere</span>
+                    <span class="brand-pill">Upper Primary KSSR</span>
+                </a>
+
+                <div class="brand-hero">
+                    <div class="brand-eyebrow">
+                        <span class="pulse-dot"></span> Connected Classroom • Teachers &amp; Students
+                    </div>
+                    <h1>
+                        One Workspace for<br>
+                        <span class="brand-gradient">Math &amp; Science Mastery</span>
+                    </h1>
+                    <p>
+                        Teachers build AI-verified KSSR diagnostics &amp; PBD insights, while students join with a 6-digit PIN, practice topics, and learn from AI coaching.
+                    </p>
+                </div>
+
+                <!-- 师生双向联动悬浮舞台 -->
+                <div class="connected-stage" aria-hidden="true">
+                    <!-- 上左卡：Teacher 诊断端微缩卡片 -->
+                    <div class="glass-role-card teacher-mini">
+                        <div class="grc-head">
+                            <span class="grc-badge badge-teacher">👩‍🏫 Teacher View</span>
+                            <span class="grc-live">● LIVE</span>
+                        </div>
+                        <div class="teacher-mini-body">
+                            <svg viewBox="0 0 120 120" class="mini-stage-radar">
+                                <defs>
+                                    <linearGradient id="tRadarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#818cf8" stop-opacity="0.65"/>
+                                        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.35"/>
+                                    </linearGradient>
+                                </defs>
+                                <polygon points="60,12 102,36 102,84 60,108 18,84 18,36" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+                                <polygon points="60,30 86,45 86,75 60,90 34,75 34,45" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>
+                                <g class="stage-sweep-sm">
+                                    <path d="M60,60 L60,12 A48,48 0 0,1 102,36 Z" fill="rgba(56,189,248,0.28)"/>
+                                </g>
+                                <polygon points="60,20 94,40 86,80 60,98 28,76 34,42" fill="url(#tRadarGrad)" stroke="#38bdf8" stroke-width="1.8"/>
+                            </svg>
+                            <div class="tm-metrics">
+                                <div class="tm-title">Class Diagnostics</div>
+                                <div class="tm-chip">✨ Dual-AI Verified</div>
+                                <div class="tm-chip tm-green">🏆 PBD: TP 5 Ready</div>
+                                <div class="tm-bar-row">
+                                    <span>Mastery</span>
+                                    <div class="tm-track"><div class="tm-fill"></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中间流动数据连接线 -->
+                    <div class="sync-connector">
+                        <div class="sync-line"><span class="sync-dot"></span></div>
+                        <span class="sync-pill">🔑 6-Digit PIN &amp; Live Sync</span>
+                        <div class="sync-line"><span class="sync-dot delay"></span></div>
+                    </div>
+
+                    <!-- 下右卡：Student 答题与 AI 辅导端微缩卡片 -->
+                    <div class="glass-role-card student-mini">
+                        <div class="grc-head">
+                            <span class="grc-badge badge-student">🧑‍🎓 Student View</span>
+                            <span class="grc-pin">PIN #118860</span>
+                        </div>
+                        <div class="student-mini-body">
+                            <div class="sm-q">Convert 2 3/5 into a percentage.</div>
+                            <div class="sm-opts">
+                                <span class="sm-opt">A. 235%</span>
+                                <span class="sm-opt sm-correct">B. 260% ✓</span>
+                            </div>
+                            <div class="sm-foot">
+                                <span class="sm-remedial">🤖 AI Remedial Ready</span>
+                                <span class="sm-score">85% • +12%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="brand-trust-strip">
+                    <span>📐 Mathematics</span>
+                    <span>•</span>
+                    <span>🧪 Science</span>
+                    <span>•</span>
+                    <span>🤖 Dual-AI &amp; Remedial</span>
+                    <span>•</span>
+                    <span>📊 PBD TP 1–6</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== 右半屏：饱和度更高的柔雾流体背景 + 毛玻璃表单 ==================== -->
+        <main class="form-panel">
+            <div class="form-ambient" aria-hidden="true">
+                <div class="form-orb form-orb-1"></div>
+                <div class="form-orb form-orb-2"></div>
+                <div class="form-orb form-orb-3"></div>
+                <div class="form-grid"></div>
+
+                <!-- 右侧点缀轻盈线稿 -->
+                <svg class="form-doodle fd-1" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M24 8h16M27 8v15l-13 24a6 6 0 0 0 5.3 9h25.4a6 6 0 0 0 5.3-9L37 23V8"/>
+                </svg>
+                <svg class="form-doodle fd-2" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="32" cy="14" r="5"/><path d="M29 18L15 56M35 18l14 38M18 38a22 22 0 0 0 28 0"/>
+                </svg>
             </div>
 
-            <div class="input-group">
-                <label for="auth-pwd">Password</label>
-                <input type="password" id="auth-pwd" placeholder="At least 6 characters" minlength="6" required>
+            <div class="form-topbar">
+                <a href="index.html" class="back-home-link">&larr; Back to Home</a>
             </div>
 
-            <button type="submit" id="btn-submit" class="btn-login">Sign In ➔</button>
-        </form>
+            <div class="login-card">
+                <div class="card-head">
+                    <h2 id="auth-heading">Sign in to your account</h2>
+                    <p id="auth-subtitle">Sign in with your Name &amp; Class</p>
+                </div>
 
-        <div class="demo-hint" style="margin-top: 20px;">
-            <b>FYP Quick Demo Accounts (Password: 123456)</b><br>
-            👩‍🏫 Teacher: <b>Cikgu Tan</b><br>
-            👨‍🎓 Student 1: <b>Ali bin Abu</b> (Class: <b>6A</b>)<br>
-            👨‍🎓 Student 2: <b>Siti Aminah</b> (Class: <b>6B</b>)<br><br>
-            <button type="button" id="setup-demo-btn" style="padding: 6px 12px; cursor: pointer; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 12px;">
-                ⚙️ 首次使用：一键创建 3 个测试账号 (含 6A / 6B)
-            </button>
-        </div>
+                <div class="mode-tabs" role="tablist">
+                    <button type="button" class="mode-tab active" data-mode="login">Sign In</button>
+                    <button type="button" class="mode-tab" data-mode="register">Create Account</button>
+                </div>
+
+                <div class="role-selector">
+                    <button type="button" class="role-btn active" data-role="student">🧑‍🎓 Student</button>
+                    <button type="button" class="role-btn" data-role="teacher">👩‍🏫 Teacher</button>
+                </div>
+
+                <form id="login-form">
+                    <div class="input-group">
+                        <label id="name-label" for="auth-name">Student Full Name</label>
+                        <input type="text" id="auth-name" placeholder="e.g. Ali bin Abu" required autocomplete="off">
+                    </div>
+
+                    <div class="input-group" id="class-group">
+                        <label for="auth-class">Class</label>
+                        <input type="text" id="auth-class" placeholder="e.g. 6A, 6B, 6 Melati" required autocomplete="off">
+                        <span class="field-hint">Used to group your test results for your teacher.</span>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="auth-pwd">Password</label>
+                        <div class="pwd-wrap">
+                            <input type="password" id="auth-pwd" placeholder="At least 6 characters" minlength="6" required>
+                            <button type="button" id="toggle-pwd-btn" class="pwd-toggle" title="Show or hide password" aria-label="Show password">👁️</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="btn-login">Sign In &rarr;</button>
+                </form>
+
+                <div class="demo-divider"><span>Quick Demo Accounts</span></div>
+                <div class="demo-box">
+                    <div class="demo-hint-text">Click a profile below to auto-fill credentials (Password: <strong>123456</strong>):</div>
+                    <div class="demo-chips">
+                        <button type="button" class="demo-chip" data-demo-role="teacher" data-demo-name="Cikgu Tan" data-demo-class="">
+                            👩‍🏫 Cikgu Tan • Teacher
+                        </button>
+                        <button type="button" class="demo-chip" data-demo-role="student" data-demo-name="Ali bin Abu" data-demo-class="6A">
+                            🧑‍🎓 Ali bin Abu • 6A
+                        </button>
+                        <button type="button" class="demo-chip" data-demo-role="student" data-demo-name="Siti Aminah" data-demo-class="6B">
+                            🧑‍🎓 Siti Aminah • 6B
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
 
     <script type="module" src="../js/login.js"></script>

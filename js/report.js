@@ -1,4 +1,4 @@
-// === js/report.js (云端诊断报告：同步学生端 EN/BM/中文 设置与深浅主题 + KSSR 雷达图/进度条 + 多语言 AI 错因诊断) ===
+// === js/report.js (云端诊断报告：同步学生端 EN/BM/中文 设置与深浅主题 + KSSR 雷达图/进度条 + 一键带入弱项刷题 + 多语言 AI 错因诊断) ===
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
@@ -619,8 +619,33 @@ function renderTopicBars(rec) {
         .join("");
 }
 
-// 一键去自测练习页（带入薄弱单元，进入后可直接开始刷弱项）
+// 一键去自测练习页（自动打包本次 < 65% 的薄弱单元；若全达标则带入相对最低的 2 个单元）
 practiceWeakBtn?.addEventListener("click", () => {
+    if (currentReport) {
+        const entries = getSortedTagEntries(currentReport);
+        let targetTags = entries.filter((e) => e.pct < 65).map((e) => e.tag);
+
+        if (targetTags.length === 0 && entries.length > 0) {
+            targetTags = entries.slice(0, Math.min(2, entries.length)).map((e) => e.tag);
+        }
+
+        if (targetTags.length > 0) {
+            // 若原考卷是数理混合卷，按最弱单元归属自动识别科目
+            let inferredSubject = currentReport.subject;
+            if (inferredSubject !== "Mathematics" && inferredSubject !== "Science") {
+                inferredSubject = SCIENCE_THEME_MAP_STU[targetTags[0]] ? "Science" : "Mathematics";
+            }
+
+            sessionStorage.setItem(
+                "edusphere_weak_practice",
+                JSON.stringify({
+                    subject: inferredSubject,
+                    tags: targetTags,
+                    sourceTitle: currentReport.testTitle || ""
+                })
+            );
+        }
+    }
     window.location.href = "student.html?tab=practice";
 });
 

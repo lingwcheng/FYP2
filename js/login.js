@@ -1,9 +1,8 @@
-// === js/login.js (无邮箱零门槛版：姓名 + 班级 + 密码注册/登录，支持首页角色直达) ===
+// === js/login.js (无邮箱零门槛版：姓名 + 班级 + 密码登录/注册 + 首页角色直达 + 演示账号一键填表) ===
 import { auth } from "./firebase-config.js";
 import {
     signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    signOut
+    createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { DB } from "./db.js";
 
@@ -12,6 +11,7 @@ let authMode = "login";       // "login" | "register"
 let selectedRole = "student"; // "student" | "teacher"
 
 // DOM 引用
+const authHeadingEl = document.getElementById("auth-heading");
 const authSubtitleEl = document.getElementById("auth-subtitle");
 const modeTabs = document.querySelectorAll(".mode-tab");
 const roleBtns = document.querySelectorAll(".role-btn");
@@ -20,9 +20,10 @@ const authNameEl = document.getElementById("auth-name");
 const classGroupEl = document.getElementById("class-group");
 const authClassEl = document.getElementById("auth-class");
 const authPwdEl = document.getElementById("auth-pwd");
+const togglePwdBtn = document.getElementById("toggle-pwd-btn");
 const loginForm = document.getElementById("login-form");
 const submitBtn = document.getElementById("btn-submit");
-const setupBtn = document.getElementById("setup-demo-btn");
+const demoChips = document.querySelectorAll(".demo-chip");
 
 // 将姓名或班级安全转换为 Firebase 合法的内部标识（支持英文、数字、马来文及中文）
 function toSafeSlug(text) {
@@ -38,10 +39,9 @@ function toSafeSlug(text) {
     return slug || "user";
 }
 
-// 后台隐形生成 Firebase 内部邮箱（用户全程无感）
+// 后台隐形生成 Firebase 内部邮箱（与现有已建账号 100% 兼容）
 function buildInternalEmail(role, name, className = "") {
     const trimmed = name.trim();
-    // 兼容旧版直接输入邮箱登录
     if (trimmed.includes("@")) {
         return trimmed.toLowerCase();
     }
@@ -69,15 +69,17 @@ function updateFormUI() {
     authNameEl.placeholder = isStudent ? "e.g. Ali bin Abu" : "e.g. Cikgu Tan";
 
     if (authMode === "login") {
+        if (authHeadingEl) authHeadingEl.textContent = "Sign in to your account";
         authSubtitleEl.textContent = isStudent
             ? "Sign in with your Name & Class"
-            : "Teacher Sign In";
-        submitBtn.textContent = "Sign In ➔";
+            : "Access your Teacher Diagnostic Workspace";
+        submitBtn.textContent = "Sign In →";
     } else {
+        if (authHeadingEl) authHeadingEl.textContent = "Create your account";
         authSubtitleEl.textContent = isStudent
-            ? "Create a Student Account (No Email Needed)"
-            : "Create a Teacher Account";
-        submitBtn.textContent = "Create Account & Enter ➔";
+            ? "Student Registration (No Email Needed)"
+            : "Teacher Account Registration";
+        submitBtn.textContent = "Create Account & Enter →";
     }
 }
 
@@ -97,6 +99,32 @@ roleBtns.forEach((btn) => {
     });
 });
 
+// 显示 / 隐藏密码
+togglePwdBtn?.addEventListener("click", () => {
+    const isPwd = authPwdEl.type === "password";
+    authPwdEl.type = isPwd ? "text" : "password";
+    togglePwdBtn.textContent = isPwd ? "🙈" : "👁️";
+});
+
+// 点击演示账号胶囊：自动切回 Sign In、选对身份并填好姓名/班级/密码
+demoChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+        authMode = "login";
+        selectedRole = chip.dataset.demoRole || "student";
+
+        modeTabs.forEach((t) => t.classList.toggle("active", t.dataset.mode === "login"));
+        roleBtns.forEach((b) => b.classList.toggle("active", b.dataset.role === selectedRole));
+        updateFormUI();
+
+        authNameEl.value = chip.dataset.demoName || "";
+        if (selectedRole === "student") {
+            authClassEl.value = chip.dataset.demoClass || "";
+        }
+        authPwdEl.value = "123456";
+        submitBtn.focus();
+    });
+});
+
 // 根据首页传来的 ?role=teacher 或 ?role=student 自动选中对应身份
 const urlRole = new URLSearchParams(window.location.search).get("role");
 if (urlRole === "teacher" || urlRole === "student") {
@@ -106,7 +134,7 @@ if (urlRole === "teacher" || urlRole === "student") {
 
 updateFormUI();
 
-// ================= 1. 登录 / 注册提交处理 =================
+// ================= 登录 / 注册提交处理 =================
 loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -186,50 +214,4 @@ loginForm.addEventListener("submit", async (event) => {
         submitBtn.disabled = false;
         updateFormUI();
     }
-});
-
-// ================= 2. 一键初始化 Demo 测试账号（含 6A / 6B 学生） =================
-setupBtn.addEventListener("click", async () => {
-    setupBtn.disabled = true;
-    setupBtn.textContent = "正在创建账号...";
-
-    const demoAccounts = [
-        { role: "teacher", name: "Cikgu Tan", className: "", pwd: "123456" },
-        { role: "student", name: "Ali bin Abu", className: "6A", pwd: "123456" },
-        { role: "student", name: "Siti Aminah", className: "6B", pwd: "123456" }
-    ];
-
-    let createdCount = 0;
-
-    for (const acc of demoAccounts) {
-        const internalEmail = buildInternalEmail(acc.role, acc.name, acc.className);
-        try {
-            const cred = await createUserWithEmailAndPassword(auth, internalEmail, acc.pwd);
-            await DB.saveUserProfile(cred.user.uid, {
-                name: acc.name,
-                email: internalEmail,
-                role: acc.role,
-                grade: acc.role === "student" ? "Standard 6" : "",
-                className: acc.className
-            });
-            createdCount++;
-        } catch (err) {
-            if (err.code === "auth/email-already-in-use") {
-                console.log(`${acc.name} 已存在，跳过。`);
-            } else {
-                console.error("创建失败:", err);
-                alert("创建出错：" + err.message);
-            }
-        }
-    }
-
-    await signOut(auth);
-    alert(
-        `🎉 完成！新创建了 ${createdCount} 个测试账号。\n` +
-        `• Teacher: Cikgu Tan (密码 123456)\n` +
-        `• Student 1: Ali bin Abu / 6A (密码 123456)\n` +
-        `• Student 2: Siti Aminah / 6B (密码 123456)`
-    );
-    setupBtn.disabled = false;
-    setupBtn.textContent = "✅ 测试账号已就绪";
 });
