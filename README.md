@@ -48,3 +48,45 @@ EduSphere is a full-stack diagnostic assessment and Classroom-Based Assessment (
 ├── js/                      # ES modules for Firebase, DB layer, charts & UI logic
 ├── Dockerfile               # Container configuration
 └── index.php                # Root entry redirect
+
+---
+
+## 🚀 Setup & How to Run
+
+### 1. Configure API Keys
+`api/secrets.php` is excluded via `.gitignore` to prevent credential leaks. Create `api/secrets.php` locally with your API keys:
+
+```php
+<?php
+// Replace with your actual API keys
+define('GEMINI_API_KEY', 'your_gemini_api_key_here');
+define('GROQ_API_KEY', 'your_groq_api_key_here');
+```
+
+### 2. Run Locally / GitHub Codespaces
+Start the built-in PHP server from the project root:
+
+```bash
+php -S 0.0.0.0:8000
+```
+
+Then open `http://localhost:8000` (or the forwarded Port `8000` link in Codespaces).
+
+---
+
+## 🧪 Demo Accounts (Quick Testing)
+
+All demo accounts share the password **`123456`** (clickable auto-fill pills are also available on the Sign In page):
+
+| Role | Name | Class |
+| :--- | :--- | :--- |
+| **Teacher** | `Cikgu Tan` | — |
+| **Student** | `Ali bin Abu` | `6A` |
+| **Student** | `Siti Aminah` | `6B` |
+
+---
+
+## 🗺️ Future Roadmap
+
+* Expand the pilot question bank from Standard 6 to full **Standard 4 and Standard 5** KSSR Mathematics & Science coverage.
+* Support full Bahasa Melayu and Mandarin question banks for non-DLP national and vernacular schools.
