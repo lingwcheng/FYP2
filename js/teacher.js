@@ -252,6 +252,62 @@ function getQuestionSource(q) {
     return q.source || (q.aiVerification ? "Dual-AI" : "Teacher Custom");
 }
 
+// 获取当前 Test Paper 锁定的科目（只要篮里有题就自动锁定该科目，清空归零自动解锁）
+function getLockedCartSubject() {
+    for (const id of selectedCartIds) {
+        const q = allQuestionsCache.find((item) => item.id === id);
+        if (q && q.subject) return q.subject;
+    }
+    return null;
+}
+
+// 同步更新右上角 Test Paper 按钮文字 & 跨科提醒条
+function updateSubjectLockUI() {
+    const lockedSub = getLockedCartSubject();
+    const paperLabelEl = document.getElementById("paper-cart-label");
+    if (paperLabelEl) {
+        paperLabelEl.textContent = lockedSub ? `📝 ${lockedSub} Paper` : "📝 Test Paper";
+    }
+
+    const lockBannerEl = document.getElementById("subject-lock-banner");
+    if (!lockBannerEl) return;
+
+    const viewingSub = filterSubjectEl?.value || "Mathematics";
+    if (lockedSub && lockedSub !== viewingSub) {
+        lockBannerEl.style.display = "flex";
+        lockBannerEl.innerHTML = `
+            <div class="lock-banner-text">
+                🔒 <strong>Test Paper locked to ${escapeHtml(lockedSub)} (${selectedCartIds.size} Qs):</strong>
+                ${escapeHtml(viewingSub)} questions are locked to prevent mixing subjects in one paper.
+            </div>
+            <div class="lock-banner-actions">
+                <button type="button" class="btn-sm btn-add-q" data-lock-action="switch-back">↩️ Back to ${escapeHtml(lockedSub)}</button>
+                <button type="button" class="btn-sm btn-danger" data-lock-action="clear-paper">🗑️ Clear ${escapeHtml(lockedSub)} Paper</button>
+            </div>
+        `;
+    } else {
+        lockBannerEl.style.display = "none";
+        lockBannerEl.innerHTML = "";
+    }
+}
+
+document.getElementById("subject-lock-banner")?.addEventListener("click", (e) => {
+    const act = e.target.dataset.lockAction;
+    if (!act) return;
+    const lockedSub = getLockedCartSubject();
+    if (act === "switch-back" && lockedSub) {
+        filterSubjectEl.value = lockedSub;
+        selectedAutoPickTags.clear();
+        populateFilterTags();
+        applyBankFilter();
+    } else if (act === "clear-paper") {
+        if (!confirm(`Clear all ${selectedCartIds.size} ${lockedSub || ""} question(s) from your Test Paper to start a new ${filterSubjectEl.value} paper?`)) return;
+        selectedCartIds.clear();
+        applyBankFilter();
+        renderCart();
+    }
+});
+
 async function copyTextToClipboard(text) {
     try {
         await navigator.clipboard.writeText(text);
@@ -569,7 +625,10 @@ function updateAutoPickAvailability() {
         else custom++;
     });
     if (autopickAvailHintEl) {
-        autopickAvailHintEl.textContent = `Avail: ${sys} Sys | ${custom} Custom | ${ai} AI`;
+        const lockedSub = getLockedCartSubject();
+        const currentSub = filterSubjectEl.value;
+        const lockNote = lockedSub && lockedSub !== currentSub ? ` • 🔒 Paper locked to ${lockedSub}` : "";
+        autopickAvailHintEl.textContent = `${currentSub} — Avail: ${sys} Sys | ${custom} Custom | ${ai} AI${lockNote}`;
     }
 }
 
@@ -591,6 +650,7 @@ function applyBankFilter() {
 
     filteredApprovedCache = list;
     updateAutoPickAvailability();
+    updateSubjectLockUI();
     renderApprovedBank(list);
 }
 
@@ -602,14 +662,18 @@ function renderApprovedBank(questions) {
     }
 
     const activeTestQuestionIds = getProtectedQuestionIdSet();
+    const lockedSubject = getLockedCartSubject();
 
     bankListEl.innerHTML = questions
         .map((q) => {
             const inCart = selectedCartIds.has(q.id);
             const isLocked = activeTestQuestionIds.has(q.id);
             const sourceLabel = getQuestionSource(q);
+            const isSubjectBlocked = !inCart && lockedSubject && q.subject !== lockedSubject;
+            const addBtnCls = inCart ? "in-cart" : (isSubjectBlocked ? "subject-locked" : "");
+            const addBtnLabel = inCart ? "✓ Added" : (isSubjectBlocked ? `🔒 ${escapeHtml(lockedSubject)} Only` : "+ Add to Test");
 
-                const tagBadges = (q.tags || [])
+            const tagBadges = (q.tags || [])
                 .filter((t) => !["Standard 6", "Mathematics", "Science"].includes(t))
                 .map((t) => {
                     let cls = "q-tag";
@@ -647,8 +711,8 @@ function renderApprovedBank(questions) {
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
                         <div class="q-tags">${tagBadges}${sourceBadge}${lockedBadge}</div>
                         <div style="display:flex; gap:6px; flex-shrink:0;">
-                            <button class="btn-sm btn-add-q ${inCart ? "in-cart" : ""}" data-action="toggle-cart" data-id="${q.id}">
-                                ${inCart ? "✓ Added" : "+ Add to Test"}
+                            <button class="btn-sm btn-add-q ${addBtnCls}" data-action="toggle-cart" data-id="${q.id}">
+                                ${addBtnLabel}
                             </button>
                             <button class="btn-sm btn-edit" data-action="toggle-bank-edit" data-id="${q.id}">✏️</button>
                             <button class="btn-sm btn-danger" data-action="delete-bank" data-id="${q.id}">🗑️</button>
@@ -701,8 +765,24 @@ bankListEl.addEventListener("click", async (e) => {
     if (!action || !id) return;
 
     if (action === "toggle-cart") {
-        if (selectedCartIds.has(id)) selectedCartIds.delete(id);
-        else selectedCartIds.add(id);
+        if (selectedCartIds.has(id)) {
+            selectedCartIds.delete(id);
+        } else {
+            const targetQ = allQuestionsCache.find((item) => item.id === id);
+            const lockedSub = getLockedCartSubject();
+            if (lockedSub && targetQ && targetQ.subject !== lockedSub) {
+                const ok = confirm(
+                    `🔒 Subject Lock Protection\n\n` +
+                    `Your current Test Paper already has ${selectedCartIds.size} ${lockedSub} question(s).\n` +
+                    `Mixing ${targetQ.subject} and ${lockedSub} in one paper is blocked to prevent mistakes.\n\n` +
+                    `• Click OK to CLEAR the ${lockedSub} paper and start a new ${targetQ.subject} paper with this question.\n` +
+                    `• Click Cancel to keep your ${lockedSub} paper.`
+                );
+                if (!ok) return;
+                selectedCartIds.clear();
+            }
+            selectedCartIds.add(id);
+        }
         applyBankFilter();
         renderCart();
     } else if (action === "toggle-bank-edit") {
@@ -770,9 +850,26 @@ autopickBtn.addEventListener("click", () => {
         return;
     }
 
+    // 跨科锁定检查：防止把当前筛选科目的题混进另一科的草稿卷
+    const lockedSub = getLockedCartSubject();
+    const currentSub = filterSubjectEl.value;
+    if (lockedSub && lockedSub !== currentSub) {
+        const ok = confirm(
+            `🔒 Subject Lock Protection\n\n` +
+            `Your current Test Paper is locked to ${lockedSub} (${selectedCartIds.size} Qs), while Auto-Pick is set to ${currentSub}.\n\n` +
+            `• Click OK to CLEAR the ${lockedSub} paper and Auto-Pick ${totalPicked.length} ${currentSub} question(s) instead.\n` +
+            `• Click Cancel to keep your ${lockedSub} paper.`
+        );
+        if (!ok) return;
+        selectedCartIds.clear();
+    }
+
     totalPicked.forEach((q) => selectedCartIds.add(q.id));
     applyBankFilter();
     renderCart();
+
+    autopickModal?.classList.remove("show");
+    openPaperDrawer();
 
     const shortfalls = [];
     if (pickedSys.length < reqSys) shortfalls.push(`System Bank: ${pickedSys.length}/${reqSys}`);
@@ -792,7 +889,9 @@ clearCartBtn.addEventListener("click", () => {
 
 function renderCart() {
     const chosen = allQuestionsCache.filter((q) => selectedCartIds.has(q.id));
-    cartCountEl.textContent = `${chosen.length} Selected`;
+    const lockedSub = getLockedCartSubject();
+    updateSubjectLockUI();
+    cartCountEl.textContent = `${chosen.length} Selected${lockedSub ? ` • ${lockedSub}` : ""}`;
     clearCartBtn.style.display = chosen.length > 0 ? "inline-block" : "none";
 
     if (chosen.length === 0) {
@@ -869,7 +968,14 @@ generateBankTestBtn.addEventListener("click", async () => {
         return;
     }
 
-    const title = testTitleInput.value.trim() || `Standard 6 Diagnostic Test (${chosen.length} Qs)`;
+    const subjectsInCart = [...new Set(chosen.map((q) => q.subject))];
+    if (subjectsInCart.length > 1) {
+        alert("⚠️ Your Test Paper contains both Mathematics and Science questions. Please keep only one subject per paper.");
+        return;
+    }
+
+    const paperSubject = subjectsInCart[0] || "";
+    const title = testTitleInput.value.trim() || `Standard 6 ${paperSubject} Diagnostic Test (${chosen.length} Qs)`;
     const timeLimitMinutes = Math.max(0, parseInt(bankTimeLimitEl?.value, 10) || 0);
     const strictAntiCheat = Boolean(bankAntiCheatEl?.checked);
 
@@ -1615,6 +1721,25 @@ approveAddCartBtn.addEventListener("click", async () => {
         return;
     }
 
+    const pendingSubjects = [...new Set(pendingChosen.map((q) => q.subject))];
+    if (pendingSubjects.length > 1) {
+        alert("⚠️ Your checked AI questions include both Mathematics and Science.\nPlease check only ONE subject at a time before adding to a Test Paper.");
+        return;
+    }
+
+    const incomingSubject = pendingSubjects[0];
+    const lockedSub = getLockedCartSubject();
+    if (lockedSub && lockedSub !== incomingSubject) {
+        const ok = confirm(
+            `🔒 Subject Lock Protection\n\n` +
+            `Your current Test Paper already has ${selectedCartIds.size} ${lockedSub} question(s), while these AI drafts are ${incomingSubject}.\n\n` +
+            `• Click OK to CLEAR the ${lockedSub} paper and add these ${pendingChosen.length} ${incomingSubject} questions.\n` +
+            `• Click Cancel to abort (you can use "Only Save Selected to Cloud Bank" instead).`
+        );
+        if (!ok) return;
+        selectedCartIds.clear();
+    }
+
     approveAddCartBtn.disabled = true;
     approveAddCartBtn.textContent = "Approving & Adding...";
 
@@ -1640,10 +1765,17 @@ approveAddCartBtn.addEventListener("click", async () => {
         }
         aiTestTitleEl.value = "";
 
+        // 自动把题库筛选切到刚批准的科目，防止跳回时误停在另一科
+        if (incomingSubject && filterSubjectEl.value !== incomingSubject) {
+            filterSubjectEl.value = incomingSubject;
+            selectedAutoPickTags.clear();
+        }
+
         await refreshCloudData();
         switchActiveView("view-bank");
+        switchBankTab("list");
 
-        let msg = `✅ ${pendingChosen.length} Dual-AI question(s) approved and added to your Selected Test Paper!\nYou can now mix in System Bank or Teacher Custom questions and generate 1 unified PIN.`;
+        let msg = `✅ ${pendingChosen.length} ${incomingSubject} Dual-AI question(s) approved and added to your Test Paper!\nYou can now mix in more ${incomingSubject} questions from System Bank or Teacher Custom and generate 1 unified PIN.`;
         if (fifoResult.evictedCount > 0) {
             const summary = fifoResult.details
                 .map((d) => `• ${d.tag}: auto-removed ${d.removed} oldest Dual-AI Q(s) (Limit: ${d.limit})`)
@@ -1655,7 +1787,7 @@ approveAddCartBtn.addEventListener("click", async () => {
         alert("❌ Failed: " + err.message);
     } finally {
         approveAddCartBtn.disabled = false;
-        approveAddCartBtn.textContent = "➕ Approve & Add to Test Paper";
+        approveAddCartBtn.textContent = "➕ Approve & Add to Paper";
     }
 });
 
@@ -1669,6 +1801,12 @@ approveAndPublishBtn.addEventListener("click", async () => {
         return;
     }
 
+    const pendingSubjects = [...new Set(pendingChosen.map((q) => q.subject))];
+    if (pendingSubjects.length > 1) {
+        alert("⚠️ Your checked AI questions include both Mathematics and Science.\nPlease check only ONE subject at a time to publish a single-subject exam.");
+        return;
+    }
+
     approveAndPublishBtn.disabled = true;
     approveAndPublishBtn.textContent = "Approving, Checking Quota & Publishing...";
 
@@ -1677,14 +1815,15 @@ approveAndPublishBtn.addEventListener("click", async () => {
             await DB.updateQuestionStatus(q.id, "approved");
         }
 
-        const title = aiTestTitleEl.value.trim() || `Standard 6 AI Test (${pendingChosen.length} Qs)`;
+        const paperSubject = pendingSubjects[0] || "";
+        const title = aiTestTitleEl.value.trim() || `Standard 6 ${paperSubject} AI Test (${pendingChosen.length} Qs)`;
         const timeLimitMinutes = Math.max(0, parseInt(aiTimeLimitEl?.value, 10) || 0);
         const strictAntiCheat = Boolean(aiAntiCheatEl?.checked);
         await publishAssessmentWithPin(title, pendingChosen, approveAndPublishBtn, {
             timeLimitMinutes,
             strictAntiCheat
         });
-        
+
         if (aiTimeLimitEl) aiTimeLimitEl.value = "";
         if (aiAntiCheatEl) aiAntiCheatEl.checked = false;
 
@@ -1711,8 +1850,9 @@ approveAndPublishBtn.addEventListener("click", async () => {
         }
     } catch (err) {
         alert("Failed: " + err.message);
+    } finally {
         approveAndPublishBtn.disabled = false;
-        approveAndPublishBtn.textContent = "🎯 Approve & Generate PIN Now";
+        approveAndPublishBtn.textContent = "🎯 Approve & Get PIN";
     }
 });
 
@@ -2329,14 +2469,34 @@ studentResultsTbodyEl.addEventListener("click", (e) => {
     openStudentEvalModal(resultId);
 });
 
-// 个人诊断弹窗：方案 A (6 KSSR Themes) + 方案 B (Weakest 6 + 红色优先补习框)
+// 个人诊断弹窗：Option 1 清爽标签页（默认 Competency Radar，第二标签 Chapter Mastery + 一键生成评语）
 const evalRadarModeGroupEl = document.getElementById("eval-radar-mode-group");
 const evalModeThemesBtn = document.getElementById("eval-mode-themes");
 const evalModeWeak6Btn = document.getElementById("eval-mode-weak6");
 const evalModeAllBtn = document.getElementById("eval-mode-all");
 const evalRadarTitleEl = document.getElementById("eval-radar-title");
 const evalRadarSubEl = document.getElementById("eval-radar-sub");
-const evalDiagSummaryEl = document.getElementById("eval-diag-summary");
+const evalEvidenceTabsEl = document.getElementById("eval-evidence-tabs");
+const evalPaneRadarEl = document.getElementById("eval-pane-radar");
+const evalPaneMasteryEl = document.getElementById("eval-pane-mastery");
+const autoFillRemarkBtn = document.getElementById("auto-fill-remark-btn");
+
+function switchEvalEvidenceTab(tabName) {
+    evalEvidenceTabsEl?.querySelectorAll(".eval-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.evalTab === tabName);
+    });
+    evalPaneRadarEl?.classList.toggle("active", tabName === "radar");
+    evalPaneMasteryEl?.classList.toggle("active", tabName === "mastery");
+    if (tabName === "radar" && studentRadarChartInstance) {
+        requestAnimationFrame(() => studentRadarChartInstance.resize());
+    }
+}
+
+evalEvidenceTabsEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".eval-tab-btn");
+    if (!btn) return;
+    switchEvalEvidenceTab(btn.dataset.evalTab);
+});
 
 evalRadarModeGroupEl?.addEventListener("click", (e) => {
     const btn = e.target.closest(".mode-btn");
@@ -2344,6 +2504,49 @@ evalRadarModeGroupEl?.addEventListener("click", (e) => {
     evalRadarMode = btn.dataset.evalMode;
     renderStudentEvalRadar(activeEvalRecord);
 });
+
+autoFillRemarkBtn?.addEventListener("click", () => {
+    if (!activeEvalRecord) return;
+    const firstName = (activeEvalRecord.studentName || "Student").trim().split(/\s+/)[0];
+    const entries = Object.entries(activeEvalRecord.tagScores || {})
+        .filter(([, s]) => (Number(s.total) || 0) > 0)
+        .map(([tag, s]) => ({
+            tag,
+            pct: Math.round(((Number(s.correct) || 0) / Number(s.total)) * 100)
+        }))
+        .sort((a, b) => a.pct - b.pct);
+
+    const weak = entries.filter((x) => x.pct < 65);
+    const strong = entries.filter((x) => x.pct >= 80);
+
+    let draft = "";
+    if (weak.length === 0) {
+        draft = `${firstName} demonstrated solid understanding across all assessed ${activeEvalRecord.subject} chapters. Keep up the great effort and continue practicing KBAT questions.`;
+    } else {
+        const weakNames = weak.slice(0, 3).map((x) => `${x.tag} (${x.pct}%)`).join(", ");
+        const strongPart = strong.length > 0
+            ? ` Good mastery shown in ${strong[strong.length - 1].tag} (${strong[strong.length - 1].pct}%).`
+            : "";
+        draft = `${firstName} needs targeted remedial practice in ${weakNames}.${strongPart} Recommended to review mistakes using AI Remedial and retry weak topics.`;
+    }
+    evalTeacherRemarkEl.value = draft;
+    evalTeacherRemarkEl.focus();
+});
+
+// 将过长的雷达标签自然拆成两行，避免出现截断省略号
+function formatRadarLabel(text) {
+    if (text.length <= 16) return text;
+    if (text.includes(" & ")) {
+        const parts = text.split(" & ");
+        return [`${parts[0]} &`, parts.slice(1).join(" & ")];
+    }
+    const words = text.split(" ");
+    if (words.length >= 2) {
+        const mid = Math.ceil(words.length / 2);
+        return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+    }
+    return text.length > 20 ? text.slice(0, 18) + "…" : text;
+}
 
 function openStudentEvalModal(resultId) {
     const rec = allResultsCache.find((r) => r.id === resultId);
@@ -2356,8 +2559,10 @@ function openStudentEvalModal(resultId) {
 
     evalStudentNameEl.textContent = `👤 ${rec.studentName || "Student"}${rec.studentClass && rec.studentClass !== "Unassigned" ? ` (${rec.studentClass})` : ""}`;
     evalTestMetaEl.textContent = `${rec.testTitle || "Diagnostic Test"} • ${rec.subject} • PIN #${rec.pin || "N/A"}`;
-    evalScoreBadgeEl.textContent = `${rec.score ?? 0}/${rec.totalQuestions ?? 0} (${pct}%)`;
-    evalRefPbdEl.textContent = `System Reference: ${refPbd.tp} (${refPbd.label})`;
+    if (evalScoreBadgeEl) evalScoreBadgeEl.textContent = `${rec.score ?? 0}/${rec.totalQuestions ?? 0} (${pct}%)`;
+    if (evalRefPbdEl) {
+        evalRefPbdEl.textContent = rec.teacherPbd ? `Saved: ${rec.teacherPbd}` : `Ref: ${refPbd.tp}`;
+    }
 
     selectedEvalTp = rec.teacherPbd || refPbd.tp;
     updateTpButtonSelection();
@@ -2374,64 +2579,93 @@ function openStudentEvalModal(resultId) {
     const isScience = rec.subject === "Science";
     const sortedWeakFirst = [...tagEntries].sort((a, b) => a.pct - b.pct);
     const weakTopics = sortedWeakFirst.filter((item) => item.pct < 65);
-    const otherTopics = sortedWeakFirst.filter((item) => item.pct >= 65);
 
-    const isAntiCheatSubmit = rec.submitReason === "anti_cheat" || (rec.autoSubmitted && Number(rec.tabSwitches) >= 3);
-    const answeredNum = rec.answeredCount ?? (rec.reviewLog ? rec.reviewLog.filter((x) => x.studentIndex !== null).length : rec.totalQuestions);
-    const stoppedQ = rec.stoppedAtQuestion || answeredNum;
-    const antiCheatBannerHtml = isAntiCheatSubmit
-        ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:10px 12px; font-size:0.8rem; font-weight:600; margin-bottom:8px;">
-               🚨 Force-Submitted by Anti-Cheat (${rec.tabSwitches || 3} tab switches) — Student reached Question ${stoppedQ} of ${rec.totalQuestions ?? 0} (${answeredNum} answered).
-           </div>`
-        : "";
+    // 1. 填充顶部 3 格核心结论摘要条
+    const scoreCardEl = document.getElementById("eval-kpi-score-card");
+    const scoreValEl = document.getElementById("eval-kpi-score-val");
+    const scoreSubEl = document.getElementById("eval-kpi-score-sub");
+    if (scoreCardEl && scoreValEl && scoreSubEl) {
+        scoreCardEl.className = `eval-kpi-card ${pct < 65 ? "eval-kpi-red" : pct >= 80 ? "eval-kpi-green" : "eval-kpi-amber"}`;
+        scoreValEl.textContent = `${pct}%`;
+        scoreSubEl.textContent = `${rec.score ?? 0} / ${rec.totalQuestions ?? 0} Correct`;
+    }
 
-    const renderChapterRow = (item) => {
-        const isWeak = item.pct < 65;
-        const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#10b981" : "#f59e0b";
-        const clsAvg = currentClassAvgByTag[item.tag];
-        const clsHint = clsAvg !== undefined ? ` • Class ${clsAvg}%` : "";
-        const themePill = isScience && SCIENCE_THEME_MAP[item.tag]
-            ? `<span class="theme-sub-badge">${escapeHtml(SCIENCE_THEME_MAP[item.tag])}</span>`
-            : "";
-        return `
-            <div class="mastery-row ${isWeak ? "weak-row" : ""}" style="padding:8px 11px; margin-bottom:6px;">
-                <div class="mastery-top" style="margin-bottom:4px; font-size:0.79rem;">
-                    <span>${escapeHtml(item.tag)}${themePill}</span>
-                    <span style="color:${barColor}; font-weight:700;">${item.pct}% (${item.correct}/${item.total})<span style="color:var(--text-muted); font-weight:500;">${clsHint}</span></span>
-                </div>
-                <div class="bar-track" style="height:6px;">
-                    <div class="bar-fill" style="width:${item.pct}%; background:${barColor};"></div>
-                </div>
-            </div>
-        `;
-    };
+    const pbdValEl = document.getElementById("eval-kpi-pbd-val");
+    const pbdSubEl = document.getElementById("eval-kpi-pbd-sub");
+    if (pbdValEl && pbdSubEl) {
+        pbdValEl.textContent = refPbd.tp;
+        pbdSubEl.textContent = refPbd.label;
+    }
 
-    let breakdownHtml = "";
-    if (sortedWeakFirst.length === 0) {
-        breakdownHtml = '<div class="empty-bank" style="padding:14px;">No per-tag breakdown recorded.</div>';
-    } else {
+    const weakCardEl = document.getElementById("eval-kpi-weak-card");
+    const weakValEl = document.getElementById("eval-kpi-weak-val");
+    const weakSubEl = document.getElementById("eval-kpi-weak-sub");
+    if (weakCardEl && weakValEl && weakSubEl) {
         if (weakTopics.length > 0) {
-            breakdownHtml += `
-                <div class="remedial-priority-box">
-                    <div class="remedial-priority-title">
-                        <span>🚨 Priority Remedial Topics (&lt; 65%)</span>
-                        <span>${weakTopics.length} chapter${weakTopics.length > 1 ? "s" : ""}</span>
-                    </div>
-                    ${weakTopics.map(renderChapterRow).join("")}
-                </div>
-            `;
-        }
-        if (otherTopics.length > 0) {
-            breakdownHtml += `
-                <div class="other-chapters-label">✅ Developing & Mastered (≥ 65%)</div>
-                ${otherTopics.map(renderChapterRow).join("")}
-            `;
+            weakCardEl.className = "eval-kpi-card eval-kpi-red";
+            const topNames = weakTopics.slice(0, 2).map((x) => x.tag).join(", ");
+            weakValEl.textContent = topNames;
+            weakValEl.title = weakTopics.map((x) => `${x.tag} (${x.pct}%)`).join(", ");
+            const remain = weakTopics.length - 2;
+            weakSubEl.textContent = remain > 0
+                ? `+${remain} more chapter${remain > 1 ? "s" : ""} below 65%`
+                : `${weakTopics.length} chapter${weakTopics.length > 1 ? "s" : ""} below 65%`;
+        } else {
+            weakCardEl.className = "eval-kpi-card eval-kpi-green";
+            weakValEl.textContent = "All On Track";
+            weakValEl.title = "All assessed chapters are 65% or above";
+            weakSubEl.textContent = `${tagEntries.length} chapter${tagEntries.length > 1 ? "s" : ""} ≥ 65%`;
         }
     }
 
-    evalTagListEl.innerHTML = antiCheatBannerHtml + breakdownHtml;
+    // 2. 防作弊强交提醒（如有）
+    const antiCheatBannerEl = document.getElementById("eval-anticheat-banner");
+    const isAntiCheatSubmit = rec.submitReason === "anti_cheat" || (rec.autoSubmitted && Number(rec.tabSwitches) >= 3);
+    if (antiCheatBannerEl) {
+        if (isAntiCheatSubmit) {
+            const answeredNum = rec.answeredCount ?? (rec.reviewLog ? rec.reviewLog.filter((x) => x.studentIndex !== null).length : rec.totalQuestions);
+            const stoppedQ = rec.stoppedAtQuestion || answeredNum;
+            antiCheatBannerEl.style.display = "block";
+            antiCheatBannerEl.textContent = `🚨 Force-Submitted by Anti-Cheat (${rec.tabSwitches || 3} tab switches) — Reached Question ${stoppedQ} of ${rec.totalQuestions ?? 0} (${answeredNum} answered).`;
+        } else {
+            antiCheatBannerEl.style.display = "none";
+            antiCheatBannerEl.textContent = "";
+        }
+    }
 
-    // 决定默认雷达模式：科学超 6 单元默认用方案 A (6 KSSR Themes)；其他超 6 单元默认用方案 B (Weakest 6)
+    // 3. 填充第二标签：单行极简 Chapter Mastery 列表
+    const masteryHeadingEl = document.getElementById("eval-mastery-heading");
+    if (masteryHeadingEl) {
+        masteryHeadingEl.textContent = `KSSR Topic Performance (${sortedWeakFirst.length} Chapter${sortedWeakFirst.length > 1 ? "s" : ""})`;
+    }
+
+    if (sortedWeakFirst.length === 0) {
+        evalTagListEl.innerHTML = '<div class="empty-bank" style="padding:20px;">No per-tag breakdown recorded.</div>';
+    } else {
+        evalTagListEl.innerHTML = sortedWeakFirst
+            .map((item) => {
+                const isWeak = item.pct < 65;
+                const barColor = isWeak ? "#ef4444" : item.pct >= 80 ? "#10b981" : "#f59e0b";
+                const clsAvg = currentClassAvgByTag[item.tag];
+                const clsHint = clsAvg !== undefined ? `<span class="eval-chapter-class">• Class ${clsAvg}%</span>` : "";
+                return `
+                    <div class="eval-chapter-row">
+                        <div class="eval-chapter-top">
+                            <span class="eval-chapter-name" title="${escapeHtml(item.tag)}">${escapeHtml(item.tag)}</span>
+                            <span class="eval-chapter-metric" style="color:${barColor};">
+                                ${item.pct}% (${item.correct}/${item.total})${clsHint}
+                            </span>
+                        </div>
+                        <div class="eval-chapter-track ${isWeak ? "track-weak" : ""}">
+                            <div class="bar-fill" style="width:${item.pct}%; background:${barColor};"></div>
+                        </div>
+                    </div>
+                `;
+            })
+            .join("");
+    }
+
+    // 4. 决定雷达图默认模式，并默认打开 Tab 1（Competency Radar）
     const themeEntries = isScience ? aggregateScienceThemes(rec.tagScores) : [];
     const canShowThemes = isScience && themeEntries.length >= 3;
     if (evalModeThemesBtn) evalModeThemesBtn.style.display = canShowThemes ? "" : "none";
@@ -2446,6 +2680,7 @@ function openStudentEvalModal(resultId) {
         evalRadarMode = "all";
     }
 
+    switchEvalEvidenceTab("radar");
     studentEvalModal.classList.add("show");
     renderStudentEvalRadar(rec);
 }
@@ -2465,7 +2700,6 @@ function renderStudentEvalRadar(rec) {
     const isSingleChapterDiffMode = allEntries.length === 1 && studentDiffStats.length >= 2;
     const useRadar = allEntries.length >= 3;
 
-    // 少于 3 个单元时隐藏雷达模式切换按钮
     if (evalRadarModeGroupEl) {
         evalRadarModeGroupEl.style.display = useRadar ? "" : "none";
         evalRadarModeGroupEl.querySelectorAll(".mode-btn").forEach((b) => {
@@ -2493,32 +2727,13 @@ function renderStudentEvalRadar(rec) {
     } else if (evalRadarMode === "weakest6" && allEntries.length > 6) {
         plotEntries = sortedWeakFirst.slice(0, 6);
         if (evalRadarTitleEl) evalRadarTitleEl.textContent = "🕸️ Weakest 6 Chapters Focus Radar";
-        if (evalRadarSubEl) evalRadarSubEl.textContent = `Showing 6 lowest-scoring chapters out of ${allEntries.length} • Indigo = Student | Gray = Class Avg`;
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `6 lowest-scoring chapters out of ${allEntries.length} • Indigo = Student | Gray = Class Avg`;
     } else {
         if (evalRadarTitleEl) evalRadarTitleEl.textContent = "🕸️ Individual Competency Radar";
-        if (evalRadarSubEl) evalRadarSubEl.textContent = `Showing all ${allEntries.length} tested chapters • Indigo = Student | Gray = Class Avg`;
+        if (evalRadarSubEl) evalRadarSubEl.textContent = `All ${allEntries.length} tested chapters • Indigo = Student | Gray = Class Avg`;
     }
 
-    // 底部自动诊断总结
-    if (evalDiagSummaryEl) {
-        if (isSingleChapterDiffMode) {
-            const weakDiffs = [...studentDiffStats].sort((a, b) => a.pct - b.pct).filter((d) => d.pct < 65);
-            if (weakDiffs.length > 0) {
-                evalDiagSummaryEl.innerHTML = `<strong>🎯 Difficulty Focus (${escapeHtml(allEntries[0].tag)}):</strong> Struggles mainly on <span style="color:#dc2626; font-weight:700;">${weakDiffs.map((d) => `${escapeHtml(d.tag)} (${d.pct}%)`).join(", ")}</span> questions.`;
-            } else {
-                evalDiagSummaryEl.innerHTML = `<strong>🌟 Difficulty Focus (${escapeHtml(allEntries[0].tag)}):</strong> Solid mastery across all tested difficulty tiers (all ≥ 65%).`;
-            }
-        } else {
-            const weakOnes = sortedWeakFirst.filter((x) => x.pct < 65).slice(0, 3);
-            if (weakOnes.length > 0) {
-                evalDiagSummaryEl.innerHTML = `<strong>🎯 Diagnostic Focus:</strong> Needs targeted remedial in <span style="color:#dc2626; font-weight:700;">${weakOnes.map((w) => `${escapeHtml(w.tag)} (${w.pct}%)`).join(", ")}</span>.`;
-            } else {
-                evalDiagSummaryEl.innerHTML = `<strong>🌟 Diagnostic Focus:</strong> Consistent mastery across all ${allEntries.length} assessed KSSR chapters (all ≥ 65%).`;
-            }
-        }
-    }
-
-    const labels = plotEntries.map((x) => (x.tag.length > 20 ? x.tag.slice(0, 18) + "…" : x.tag));
+    const labels = plotEntries.map((x) => (useRadar ? formatRadarLabel(x.tag) : x.tag));
     const studentVals = plotEntries.map((x) => x.pct);
     const classAvgVals = plotEntries.map((x) => avgLookup[x.tag] ?? 0);
 
@@ -2933,18 +3148,6 @@ document.getElementById("drawer-autopick-shortcut")?.addEventListener("click", (
 closeAutopickModalBtn?.addEventListener("click", () => autopickModal?.classList.remove("show"));
 autopickModal?.addEventListener("click", (e) => {
     if (e.target === autopickModal) autopickModal.classList.remove("show");
-});
-
-// Auto-Pick 抽题成功后自动关闭弹窗并滑出试卷抽屉，方便直接填标题出 PIN
-let cartCountBeforeAutoPick = 0;
-autopickBtn?.addEventListener("pointerdown", () => {
-    cartCountBeforeAutoPick = selectedCartIds.size;
-});
-autopickBtn?.addEventListener("click", () => {
-    if (selectedCartIds.size > cartCountBeforeAutoPick) {
-        autopickModal?.classList.remove("show");
-        openPaperDrawer();
-    }
 });
 
 // 按 Esc 键顺手关抽屉或 Auto-Pick 弹窗

@@ -834,3 +834,15 @@ body {
     .feature-item { border-right: none; }
     .stem-doodle { display: none; }
 }
+
+.logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    object-fit: contain;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+    padding: 0;
+    flex-shrink: 0;
+}

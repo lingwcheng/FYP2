@@ -770,3 +770,15 @@ body.theme-dark .nav-tip {
         padding: 20px 16px 36px;
     }
 }
+
+.logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    object-fit: contain;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+    padding: 0;
+    flex-shrink: 0;
+}

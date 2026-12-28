@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Teacher Dashboard - EduSphere</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/teacher.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -12,7 +13,7 @@
     <!-- ==================== 方案 1：深色高级侧边栏 ==================== -->
     <aside class="sidebar">
         <div class="logo" onclick="window.location.href='index.html'">
-            <span class="logo-orb">🛡️</span>
+            <img src="../assets/logo.png" alt="EduSphere Logo" class="logo-orb logo-img">
             <span>EduSphere</span>
         </div>
 
@@ -86,7 +87,7 @@
                         🎲 Auto-Pick
                     </button>
                     <button type="button" id="open-paper-drawer-btn" class="btn-paper-cart">
-                        <span>📝 Test Paper</span>
+                        <span id="paper-cart-label">📝 Test Paper</span>
                         <span class="cart-badge-num" id="drawer-cart-badge">0</span>
                     </button>
                 </div>
@@ -132,7 +133,7 @@
                     </select>
                     <select id="filter-tag" class="form-control bank-sel-md">
                         <option value="ALL">All KSSR Tags</option>
-                    </select>
+                    </select><!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 (方案 A + B) ==================== -->
                     <select id="filter-source" class="form-control bank-sel-sm">
                         <option value="ALL">All Sources</option>
                         <option value="System Bank">System Bank</option>
@@ -142,6 +143,7 @@
                     <input type="text" id="filter-search" class="form-control bank-search-input" placeholder="🔍 Search keywords in questions...">
                 </div>
 
+                <div id="subject-lock-banner" class="subject-lock-banner" style="display:none;"></div>
                 <div class="bank-list full-width-bank" id="bank-list">
                     <div class="empty-bank">Loading cloud question bank...</div>
                 </div>
@@ -486,73 +488,110 @@
         </div>
     </main>
 
-    <!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 (方案 A + B) ==================== -->
+    <!-- ==================== 学生个人精准诊断 & 老师 PBD 评分弹窗 (Option 1：默认雷达图 + 章节掌握度切换) ==================== -->
     <div id="student-eval-modal" class="modal-overlay">
-        <div class="modal-box xl">
-            <div class="card-header" style="border-bottom:1px solid var(--border-subtle); padding-bottom:12px; margin-bottom:12px;">
+        <div class="modal-box xl eval-modal-clean">
+            <!-- 顶部标题栏 -->
+            <div class="eval-modal-header">
                 <div>
-                    <h2 id="eval-student-name" style="color:var(--text-primary); font-size:1.3rem;">Student Name</h2>
-                    <div id="eval-test-meta" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">Assessment Info</div>
+                    <h2 id="eval-student-name">Student Name</h2>
+                    <div id="eval-test-meta" class="eval-test-meta">Assessment Info</div>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <span id="eval-score-badge" class="pill-indigo" style="padding:6px 14px; font-size:0.88rem;">0/0 (0%)</span>
-                    <button type="button" id="export-student-pdf-btn" class="btn-sm btn-add-q" style="padding:7px 12px;">📄 Export PDF</button>
-                    <button type="button" id="close-eval-modal-btn" class="btn-sm btn-danger" style="padding:7px 12px;">✕ Close</button>
+                <div class="eval-header-actions">
+                    <button type="button" id="export-student-pdf-btn" class="btn-outline btn-autopick-trigger">📄 Export PDF</button>
+                    <button type="button" id="close-eval-modal-btn" class="btn-sm btn-danger" style="padding:8px 13px;">✕ Close</button>
                 </div>
             </div>
 
-            <div class="eval-grid">
-                <!-- 左栏：方案 A (6 KSSR Themes) + 方案 B (Weakest 6) 智能切换雷达图 -->
-                <div class="eval-radar-panel">
-                    <div class="eval-radar-head">
-                        <div>
-                            <strong id="eval-radar-title" style="color:var(--text-primary); font-size:0.94rem;">🕸️ Individual Diagnostic Radar</strong>
-                            <div id="eval-radar-sub" style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">Indigo = Student | Dashed Gray = Class Avg</div>
+            <!-- 顶部 3 格核心结论摘要条 -->
+            <div class="eval-summary-strip">
+                <div class="eval-kpi-card" id="eval-kpi-score-card">
+                    <div class="eval-kpi-label">OVERALL SCORE</div>
+                    <div class="eval-kpi-value tabular-num" id="eval-kpi-score-val">0%</div>
+                    <div class="eval-kpi-sub" id="eval-kpi-score-sub">0 / 0 Correct</div>
+                </div>
+                <div class="eval-kpi-card eval-kpi-indigo">
+                    <div class="eval-kpi-label">SUGGESTED PBD</div>
+                    <div class="eval-kpi-value" id="eval-kpi-pbd-val">--</div>
+                    <div class="eval-kpi-sub" id="eval-kpi-pbd-sub">System Reference</div>
+                </div>
+                <div class="eval-kpi-card" id="eval-kpi-weak-card">
+                    <div class="eval-kpi-label">WEAKEST FOCUS</div>
+                    <div class="eval-kpi-value eval-kpi-focus-text" id="eval-kpi-weak-val">--</div>
+                    <div class="eval-kpi-sub" id="eval-kpi-weak-sub">All topics assessed</div>
+                </div>
+            </div>
+
+            <!-- 防作弊强交警示条（仅触发切屏交卷时显示） -->
+            <div id="eval-anticheat-banner" class="eval-anticheat-banner" style="display:none;"></div>
+
+            <!-- 下方清爽双栏：左看诊断证据，右专心评定 PBD -->
+            <div class="eval-grid eval-grid-clean">
+                <!-- 左栏：默认显示 Competency Radar，第二标签切 Chapter Mastery -->
+                <div class="eval-evidence-panel">
+                    <div class="eval-tabs-switch" id="eval-evidence-tabs" role="tablist">
+                        <button type="button" class="eval-tab-btn active" data-eval-tab="radar">🕸️ Competency Radar</button>
+                        <button type="button" class="eval-tab-btn" data-eval-tab="mastery">📋 Chapter Mastery</button>
+                    </div>
+
+                    <!-- Tab 1（默认）：雷达图 / 单单元难度柱状图 -->
+                    <div class="eval-tab-pane active" id="eval-pane-radar">
+                        <div class="eval-radar-head">
+                            <div>
+                                <strong id="eval-radar-title" class="eval-pane-title">🕸️ KSSR Competency Radar</strong>
+                                <div id="eval-radar-sub" class="eval-pane-sub">Indigo = Student | Dashed Gray = Class Avg</div>
+                            </div>
+                            <div class="mode-toggle" id="eval-radar-mode-group">
+                                <button type="button" class="mode-btn" id="eval-mode-themes" data-eval-mode="themes" style="display:none;">6 Themes</button>
+                                <button type="button" class="mode-btn active" id="eval-mode-weak6" data-eval-mode="weakest6">Weakest 6</button>
+                                <button type="button" class="mode-btn" id="eval-mode-all" data-eval-mode="all">All</button>
+                            </div>
                         </div>
-                        <div class="mode-toggle" id="eval-radar-mode-group">
-                            <button type="button" class="mode-btn" id="eval-mode-themes" data-eval-mode="themes" style="display:none;">6 Themes</button>
-                            <button type="button" class="mode-btn active" id="eval-mode-weak6" data-eval-mode="weakest6">Weakest 6</button>
-                            <button type="button" class="mode-btn" id="eval-mode-all" data-eval-mode="all">All</button>
+                        <div class="eval-radar-canvas-wrap">
+                            <canvas id="student-radar-chart"></canvas>
                         </div>
                     </div>
-                    <div style="position:relative; height:335px;">
-                        <canvas id="student-radar-chart"></canvas>
+
+                    <!-- Tab 2（第二顺位）：单行清爽章节掌握度列表 -->
+                    <div class="eval-tab-pane" id="eval-pane-mastery">
+                        <div class="eval-mastery-head">
+                            <strong id="eval-mastery-heading" class="eval-pane-title">KSSR Topic Performance (Weakest First)</strong>
+                            <span class="eval-pane-sub">Sorted lowest to highest</span>
+                        </div>
+                        <div class="eval-mastery-scroll" id="eval-tag-list"></div>
                     </div>
-                    <div id="eval-diag-summary" class="eval-diag-summary"></div>
                 </div>
 
-                <!-- 右栏：顶部红区预警置顶 + 官方 PBD 评定 -->
-                <div>
-                    <div style="font-weight:700; color:var(--text-primary); font-size:0.92rem; margin-bottom:8px;">📋 Exact Mastery per KSSR Chapter (Weakest First)</div>
-                    <div class="eval-tag-scroll" id="eval-tag-list"></div>
-
-                    <div class="eval-pbd-box">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
-                            <strong style="color:var(--text-primary); font-size:0.92rem;">👩‍🏫 Teacher Official PBD Grade</strong>
-                            <span id="eval-ref-pbd" style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">System Ref: TP 4</span>
-                        </div>
-                        <p style="font-size:0.76rem; color:var(--text-muted); margin-bottom:8px;">
-                            Select the student's final Tahap Penguasaan (TP 1–TP 6) based on the diagnostic evidence:
-                        </p>
-
-                        <div class="tp-selector-grid" id="eval-tp-selector">
-                            <button type="button" class="tp-btn" data-tp="TP 1">TP 1</button>
-                            <button type="button" class="tp-btn" data-tp="TP 2">TP 2</button>
-                            <button type="button" class="tp-btn" data-tp="TP 3">TP 3</button>
-                            <button type="button" class="tp-btn" data-tp="TP 4">TP 4</button>
-                            <button type="button" class="tp-btn" data-tp="TP 5">TP 5</button>
-                            <button type="button" class="tp-btn" data-tp="TP 6">TP 6</button>
-                        </div>
-
-                        <div class="form-group" style="margin-bottom:12px;">
-                            <label class="form-label" style="font-size:0.82rem;">Teacher Remark / Feedback (Visible to Student)</label>
-                            <textarea id="eval-teacher-remark" class="form-control" style="min-height:64px; font-size:0.84rem;" placeholder="e.g. Strong in Life Science; focus remedial on Eclipses and Force."></textarea>
-                        </div>
-
-                        <button type="button" id="save-pbd-grade-btn" class="submit-btn btn-green">
-                            💾 Confirm & Save PBD Grade to Firestore
-                        </button>
+                <!-- 右栏：纯粹的官方 PBD 评分与评语区 -->
+                <div class="eval-pbd-box eval-pbd-clean">
+                    <div class="eval-pbd-head">
+                        <strong class="eval-pbd-title">👩‍🏫 Teacher Official PBD Grade</strong>
+                        <span id="eval-ref-pbd" class="eval-ref-pill">Ref: TP 4</span>
                     </div>
+                    <p class="eval-pbd-desc">
+                        Select the student's final Tahap Penguasaan (TP 1–TP 6) based on the diagnostic evidence:
+                    </p>
+
+                    <div class="tp-selector-grid" id="eval-tp-selector">
+                        <button type="button" class="tp-btn" data-tp="TP 1">TP 1</button>
+                        <button type="button" class="tp-btn" data-tp="TP 2">TP 2</button>
+                        <button type="button" class="tp-btn" data-tp="TP 3">TP 3</button>
+                        <button type="button" class="tp-btn" data-tp="TP 4">TP 4</button>
+                        <button type="button" class="tp-btn" data-tp="TP 5">TP 5</button>
+                        <button type="button" class="tp-btn" data-tp="TP 6">TP 6</button>
+                    </div>
+
+                    <div class="form-group eval-remark-group">
+                        <div class="eval-remark-label-row">
+                            <label class="form-label" for="eval-teacher-remark" style="margin-bottom:0;">Teacher Remark / Feedback (Visible to Student)</label>
+                            <button type="button" id="auto-fill-remark-btn" class="btn-autofill-remark">✨ Auto-Fill Remark</button>
+                        </div>
+                        <textarea id="eval-teacher-remark" class="form-control eval-remark-textarea" placeholder="Click 'Auto-Fill Remark' or write personalized feedback for this student..."></textarea>
+                    </div>
+
+                    <button type="button" id="save-pbd-grade-btn" class="submit-btn btn-green eval-save-btn">
+                        💾 Confirm & Save PBD Grade to Firestore
+                    </button>
                 </div>
             </div>
         </div>

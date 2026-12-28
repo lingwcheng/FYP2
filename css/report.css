@@ -1089,3 +1089,15 @@ body.theme-dark .rem-tip { background: #0f172a; color: #ddd6fe; border-color: #8
         grid-template-columns: 1fr;
     }
 }
+
+.logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    object-fit: contain;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+    padding: 0;
+    flex-shrink: 0;
+}

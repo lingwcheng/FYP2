@@ -1293,3 +1293,15 @@ body.theme-dark .btn-report:hover {
         font-size: 1.45rem;
     }
 }
+
+.logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    object-fit: contain;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+    padding: 0;
+    flex-shrink: 0;
+}

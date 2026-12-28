@@ -595,3 +595,15 @@ body {
     .form-topbar { top: 18px; right: 20px; }
     .login-card { padding: 26px 22px; }
 }
+
+.logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    object-fit: contain;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+    padding: 0;
+    flex-shrink: 0;
+}
