@@ -1101,3 +1101,75 @@ body.theme-dark .rem-tip { background: #0f172a; color: #ddd6fe; border-color: #8
     padding: 0;
     flex-shrink: 0;
 }
+
+/* ==================== 手机端学生诊断报告页适配（≤ 900px，不影响电脑端） ==================== */
+@media (max-width: 900px) {
+    html,
+    body {
+        overflow-x: hidden !important;
+        width: 100% !important;
+    }
+
+    /* 顶部栏与操作按钮自动换行，不挤出屏幕 */
+    header,
+    .navbar,
+    .report-header,
+    .top-bar,
+    .header-actions {
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+        height: auto !important;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    /* 主容器全宽显示，去掉过大的左右留白 */
+    main,
+    .container,
+    .report-container,
+    .report-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    /* 所有多列网格（分数摘要、图表+反馈双栏）改为单列竖排 */
+    [class*="grid"],
+    [class*="split"],
+    [class*="two-col"],
+    [class*="summary-row"],
+    [style*="grid-template-columns"] {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* 防止图表容器被压扁或撑爆屏幕 */
+    [class*="chart"],
+    [class*="radar"] {
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    canvas {
+        max-width: 100% !important;
+    }
+
+    /* 错题解析与 AI Remedial 区域自动换行 */
+    .question-card,
+    .review-card,
+    .ai-remedial-box,
+    pre,
+    code {
+        max-width: 100% !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}

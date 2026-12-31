@@ -3815,7 +3815,9 @@ function isBankViewActiveAndClear() {
     const bankView = document.getElementById("view-bank");
     if (!bankView) return false;
     const isVisible = window.getComputedStyle(bankView).display !== "none";
-    const hasOpenModal = Boolean(document.querySelector(".modal-overlay.show"));
+    const hasOpenModal = Boolean(
+        document.querySelector(".modal-overlay.show, .modal-overlay.open, .drawer-overlay.open, .drawer-overlay.show")
+    );
     return isVisible && !hasOpenModal;
 }
 

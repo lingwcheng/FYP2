@@ -3618,3 +3618,335 @@ body.theme-dark .floating-paper-bar {
         gap: 10px;
     }
 }
+
+/* ==================== 平板 & 手机应急适配（≤ 900px，不影响电脑端） ==================== */
+@media (max-width: 900px) {
+    body {
+        flex-direction: column !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        height: auto !important;
+    }
+
+    /* 侧边栏折叠为顶部导航条 */
+    .sidebar {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        position: sticky !important;
+        top: 0;
+        z-index: 900;
+        padding: 10px 14px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+    }
+
+    .sidebar .logo {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .sidebar .nav-section-label {
+        display: none !important;
+    }
+
+    .sidebar .sidebar-footer {
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+        width: auto !important;
+        order: 2;
+    }
+
+    .sidebar .user-profile {
+        display: none !important;
+    }
+
+    .sidebar .settings-btn,
+    .sidebar .logout-btn {
+        width: auto !important;
+        margin: 0 !important;
+        padding: 6px 10px !important;
+        font-size: 0.78rem !important;
+        white-space: nowrap;
+    }
+
+    /* 4 个模块按钮变成横向可滑胶囊 */
+    .sidebar .nav-menu {
+        order: 3;
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: row !important;
+        gap: 6px !important;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    .sidebar .nav-menu::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sidebar .nav-item {
+        width: auto !important;
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+        padding: 7px 12px !important;
+        font-size: 0.82rem !important;
+        margin: 0 !important;
+    }
+
+    /* 主内容区全宽展开 */
+    .main-content {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 12px 14px 96px !important;
+    }
+
+    /* Quick Guide 收紧凑，避免占满半屏 */
+    .workflow-bar {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        padding: 10px 12px !important;
+    }
+
+    .workflow-steps {
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap !important;
+        padding-bottom: 2px;
+    }
+
+    .wf-step {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        font-size: 0.76rem !important;
+    }
+
+    /* 题库页头与按钮不裁切 */
+    .bank-page-head,
+    .page-head {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 10px !important;
+    }
+
+    .bank-top-actions {
+        width: 100%;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    /* 筛选栏与选项自动换行不撑出屏幕 */
+    #view-bank select,
+    #view-bank input[type="text"],
+    #view-bank input[type="search"] {
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    /* 弹窗与抽屉在小屏内完整显示、可上下滚动 */
+    .modal-overlay > *,
+    .drawer-overlay > * {
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        max-height: 90vh !important;
+        overflow-y: auto !important;
+    }
+
+    /* 宽表格（如热力矩阵）允许左右滑动不撑破页面 */
+    table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* ==================== 手机端 Class Analytics 报告区 & PBD 弹窗防压扁补丁 ==================== */
+@media (max-width: 900px) {
+    /* 1. 强行解除报告区所有左右双栏，改为上下单栏排列 */
+    #analytics-overview-pane,
+    .analytics-split,
+    #view-analytics [class*="split"],
+    #view-analytics [class*="grid"],
+    #student-eval-modal [class*="split"],
+    #student-eval-modal [class*="grid"],
+    #student-eval-modal [class*="cols"],
+    #student-eval-modal [style*="grid-template-columns"] {
+        grid-template-columns: 1fr !important;
+    }
+
+    #analytics-overview-pane,
+    .analytics-split {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 14px !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* 2. 保证雷达图 / 难度柱状图容器有明确宽度和高度，不会缩成 0 或看不见 */
+    #view-analytics .card,
+    .split-diag-card,
+    #student-eval-modal .modal-card,
+    #student-eval-modal .modal-content {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    .radar-wrapper,
+    #view-analytics .chart-container,
+    #student-eval-modal .chart-container {
+        position: relative !important;
+        width: 100% !important;
+        min-height: 270px !important;
+        height: 280px !important;
+    }
+
+    .radar-wrapper canvas,
+    #view-analytics canvas,
+    #student-eval-modal canvas {
+        max-width: 100% !important;
+    }
+
+    /* 3. 修复指标卡标题被省略号截断（如 Whole Number... / Data Handling...） */
+    #view-analytics .kpi-value,
+    #view-analytics .stat-value,
+    #view-analytics h3,
+    #view-analytics h4 {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        word-break: break-word !important;
+    }
+
+    /* 4. 热力矩阵和学生成绩表允许横向滑动查看全部列 */
+    #view-analytics .heatmap-wrapper,
+    #view-analytics .table-wrapper,
+    #view-analytics .table-responsive {
+        width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* 5. 学生个人 PBD 评分弹窗改为竖屏全宽滚动，不再左右挤压 */
+    #student-eval-modal > div {
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        max-height: 92vh !important;
+        overflow-y: auto !important;
+        padding: 14px !important;
+    }
+}
+
+/* ==================== 手机端组卷弹窗（Paper Drawer）& 悬浮条防遮挡补丁 ==================== */
+/* 打开任意弹窗或试卷抽屉时，自动隐藏底部悬浮条与箭头引导 */
+body:has(.drawer-overlay.open, .drawer-overlay.show, .modal-overlay.show, .modal-overlay.open) #floating-paper-bar,
+body:has(.drawer-overlay.open, .drawer-overlay.show, .modal-overlay.show, .modal-overlay.open) #bank-ux-coachmark {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+@media (max-width: 900px) {
+    /* 1. 提高弹窗和试卷抽屉层级，盖过顶部 900 的深色导航栏 */
+    .drawer-overlay,
+    .modal-overlay {
+        z-index: 1500 !important;
+        padding: 10px !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    /* 2. 试卷抽屉主体适配屏幕高度，避免顶部被裁切 */
+    #paper-drawer-overlay > * {
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        max-height: 92vh !important;
+        height: auto !important;
+        border-radius: 16px !important;
+        overflow-y: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    /* 3. 修复顶部 Auto-Pick Mix / Clear All 按钮被挤成竖条 */
+    #paper-drawer-overlay [class*="head"],
+    #paper-drawer-overlay [class*="header"] {
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+        padding: 14px !important;
+    }
+
+    #paper-drawer-overlay [class*="head"] button,
+    #paper-drawer-overlay [class*="header"] button {
+        white-space: nowrap !important;
+        padding: 6px 10px !important;
+        font-size: 0.78rem !important;
+        height: auto !important;
+    }
+
+    /* 4. 抽屉内“题目预览 + 发布设置”改为上下排布，确保能滑到 Publish 按钮 */
+    #paper-drawer-overlay [class*="body"],
+    #paper-drawer-overlay [class*="split"],
+    #paper-drawer-overlay [class*="grid"],
+    #paper-drawer-overlay [class*="content"] {
+        display: flex !important;
+        flex-direction: column !important;
+        grid-template-columns: 1fr !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* 题目预览列表限高局部滚动，下面紧跟发布 PIN 设置区 */
+    #paper-drawer-overlay #cart-list,
+    #paper-drawer-overlay [class*="preview-list"] {
+        max-height: 42vh !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* 5. 修复手机端底部悬浮组卷条右侧按钮被截断 */
+    .floating-paper-bar {
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        bottom: 12px !important;
+        border-radius: 14px !important;
+        padding: 10px 12px !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        box-sizing: border-box !important;
+    }
+
+    .fpb-info {
+        font-size: 0.8rem !important;
+        white-space: normal !important;
+    }
+
+    .fpb-actions {
+        width: 100%;
+        justify-content: flex-end;
+        gap: 8px !important;
+    }
+
+    .fpb-btn-clear,
+    .fpb-btn-primary {
+        padding: 7px 12px !important;
+        font-size: 0.78rem !important;
+    }
+}
