@@ -893,6 +893,7 @@ function renderCart() {
     updateSubjectLockUI();
     cartCountEl.textContent = `${chosen.length} Selected${lockedSub ? ` • ${lockedSub}` : ""}`;
     clearCartBtn.style.display = chosen.length > 0 ? "inline-block" : "none";
+    if (typeof syncBankUxHelpers === "function") syncBankUxHelpers(chosen.length, lockedSub);
 
     if (chosen.length === 0) {
         cartMixSummaryEl.style.display = "none";
@@ -3766,3 +3767,253 @@ document.getElementById("export-class-pdf-btn")?.addEventListener("click", () =>
     `;
     openPrintReportWindow(`Class_Diagnostic_Report_${subject}`, bodyHtml);
 });
+
+// ==================== UX 升级：智能箭头引导（首访 + 无操作提醒）+ 底部悬浮组卷条 ====================
+const BANK_GUIDE_SEEN_KEY = "edusphere_bank_guide_seen_v1";
+const bankUxState = {
+    prevCartCount: 0,
+    lastCartCount: 0,
+    lastLockedSubject: "",
+    idleTimer: null,
+    idleZeroShownThisSession: false,
+    idlePaperShownForCount: 0,
+    coachmarkMode: "both",
+    autoPickBtn: null,
+    testPaperBtn: null
+};
+
+function getBankActionButtons() {
+    const bankView = document.getElementById("view-bank");
+    if (!bankView) return { autoPickBtn: null, testPaperBtn: null };
+
+    if (!bankUxState.autoPickBtn || !document.body.contains(bankUxState.autoPickBtn)) {
+        const btns = Array.from(bankView.querySelectorAll("button"));
+        bankUxState.autoPickBtn =
+            bankView.querySelector('[id*="autopick" i], [id*="auto-pick" i], .btn-autopick-trigger') ||
+            btns.find((b) => /auto-?pick/i.test(b.textContent)) ||
+            null;
+    }
+
+    if (!bankUxState.testPaperBtn || !document.body.contains(bankUxState.testPaperBtn)) {
+        const btns = Array.from(bankView.querySelectorAll("button"));
+        bankUxState.testPaperBtn =
+            bankView.querySelector('[id*="open-cart" i], [id*="test-paper" i], [id*="paper-btn" i], [id*="cart-btn" i]') ||
+            btns.find((b) => /(test|math|science).*paper|kertas/i.test(b.textContent) && !b.dataset.removeCart) ||
+            null;
+    }
+
+    if (bankUxState.autoPickBtn) {
+        bankUxState.autoPickBtn.classList.add("ux-autopick-enhanced");
+    }
+    return {
+        autoPickBtn: bankUxState.autoPickBtn,
+        testPaperBtn: bankUxState.testPaperBtn
+    };
+}
+
+function isBankViewActiveAndClear() {
+    const bankView = document.getElementById("view-bank");
+    if (!bankView) return false;
+    const isVisible = window.getComputedStyle(bankView).display !== "none";
+    const hasOpenModal = Boolean(document.querySelector(".modal-overlay.show"));
+    return isVisible && !hasOpenModal;
+}
+
+function positionBankCoachmark(mode = "both") {
+    const card = document.getElementById("bank-ux-coachmark");
+    if (!card) return false;
+    const { autoPickBtn, testPaperBtn } = getBankActionButtons();
+    const targetA = mode === "paper" ? testPaperBtn || autoPickBtn : autoPickBtn || testPaperBtn;
+    const targetB = mode === "paper" ? targetA : testPaperBtn || targetA;
+    if (!targetA) return false;
+
+    const r1 = targetA.getBoundingClientRect();
+    const r2 = (targetB || targetA).getBoundingClientRect();
+    if (r1.width === 0 && r2.width === 0) return false;
+
+    const anchorX = (Math.min(r1.left, r2.left) + Math.max(r1.right, r2.right)) / 2;
+    const topPos = Math.max(r1.bottom, r2.bottom) + 15;
+    const cardWidth = Math.min(325, window.innerWidth - 24);
+    const cardLeft = Math.min(window.innerWidth - cardWidth - 16, Math.max(16, anchorX - cardWidth / 2));
+    const arrowLeft = Math.min(cardWidth - 24, Math.max(24, anchorX - cardLeft));
+
+    card.style.top = `${Math.round(topPos)}px`;
+    card.style.left = `${Math.round(cardLeft)}px`;
+    card.style.setProperty("--arrow-left", `${Math.round(arrowLeft)}px`);
+    return true;
+}
+
+function hideBankCoachmark(markSeen = false) {
+    const card = document.getElementById("bank-ux-coachmark");
+    if (card) card.classList.remove("show");
+    if (markSeen) {
+        try { localStorage.setItem(BANK_GUIDE_SEEN_KEY, "1"); } catch (_) {}
+    }
+}
+
+function flashBankActionSpotlight(mode = "both") {
+    const { autoPickBtn, testPaperBtn } = getBankActionButtons();
+    const targets = mode === "paper" ? [testPaperBtn] : [autoPickBtn, testPaperBtn];
+    targets.filter(Boolean).forEach((btn) => {
+        btn.classList.remove("ux-spotlight-ring");
+        void btn.offsetWidth;
+        btn.classList.add("ux-spotlight-ring");
+        setTimeout(() => btn.classList.remove("ux-spotlight-ring"), 2600);
+    });
+}
+
+function showBankCoachmark({ mode = "both", count = 0 } = {}) {
+    if (!isBankViewActiveAndClear()) return;
+    const card = document.getElementById("bank-ux-coachmark");
+    const titleEl = document.getElementById("bank-ux-coachmark-title");
+    const bodyEl = document.getElementById("bank-ux-coachmark-body");
+    if (!card || !titleEl || !bodyEl) return;
+
+    bankUxState.coachmarkMode = mode;
+    if (mode === "paper" && count > 0) {
+        titleEl.textContent = `Ready to Publish (${count} Q${count > 1 ? "s" : ""})`;
+        bodyEl.innerHTML = `Your test paper has <strong>${count} question${count > 1 ? "s" : ""}</strong>. Click <strong>Test Paper</strong> above (or the bar at the bottom) to review and generate a 6-digit PIN.`;
+    } else {
+        titleEl.textContent = "Start Building Your Test Here";
+        bodyEl.innerHTML = `Use <strong>Auto-Pick</strong> to assemble questions in 1 click, or click <strong>+ Add to Test</strong> below — then open <strong>Test Paper</strong> to publish a 6-digit PIN.`;
+    }
+
+    if (positionBankCoachmark(mode)) {
+        card.classList.add("show");
+        flashBankActionSpotlight(mode);
+    }
+}
+
+function scheduleBankIdleNudge() {
+    clearTimeout(bankUxState.idleTimer);
+    if (!isBankViewActiveAndClear()) return;
+
+    const count = bankUxState.lastCartCount;
+    if (count === 0) {
+        if (bankUxState.idleZeroShownThisSession) return;
+        bankUxState.idleTimer = setTimeout(() => {
+            if (!isBankViewActiveAndClear() || bankUxState.lastCartCount !== 0) return;
+            bankUxState.idleZeroShownThisSession = true;
+            showBankCoachmark({ mode: "both", count: 0 });
+        }, 25000); // 0 题且 25 秒无操作，温和提醒一次
+    } else {
+        if (bankUxState.idlePaperShownForCount === count) return;
+        bankUxState.idleTimer = setTimeout(() => {
+            if (!isBankViewActiveAndClear() || bankUxState.lastCartCount !== count) return;
+            bankUxState.idlePaperShownForCount = count;
+            showBankCoachmark({ mode: "paper", count });
+        }, 10000); // 已选题但 10 秒未发布，指向 Test Paper 提醒
+    }
+}
+
+function updateFloatingPaperBar() {
+    const bar = document.getElementById("floating-paper-bar");
+    const textEl = document.getElementById("fpb-text");
+    if (!bar || !textEl) return;
+
+    const count = bankUxState.lastCartCount;
+    const sub = bankUxState.lastLockedSubject;
+    const shouldShow = count > 0 && isBankViewActiveAndClear();
+
+    if (shouldShow) {
+        textEl.textContent = `${count} ${sub ? `${sub} ` : ""}Question${count > 1 ? "s" : ""} Selected`;
+        bar.classList.add("show");
+    } else {
+        bar.classList.remove("show");
+    }
+}
+
+function syncBankUxHelpers(cartCount, lockedSubject = "") {
+    const { testPaperBtn } = getBankActionButtons();
+    const prev = bankUxState.prevCartCount;
+    bankUxState.lastCartCount = cartCount;
+    bankUxState.lastLockedSubject = lockedSubject || "";
+
+    // 加题时：隐藏旧引导 + 触发右上角 Test Paper 回弹动画
+    if (cartCount > prev) {
+        hideBankCoachmark(true);
+        if (testPaperBtn) {
+            testPaperBtn.classList.remove("ux-pop-pulse");
+            void testPaperBtn.offsetWidth;
+            testPaperBtn.classList.add("ux-pop-pulse");
+        }
+    }
+    if (cartCount === 0) {
+        bankUxState.idlePaperShownForCount = 0;
+    }
+
+    bankUxState.prevCartCount = cartCount;
+    updateFloatingPaperBar();
+    scheduleBankIdleNudge();
+}
+
+(function initBankUxOnboarding() {
+    const closeBtn = document.getElementById("bank-ux-coachmark-close");
+    const okBtn = document.getElementById("bank-ux-coachmark-ok");
+    const fpbClearBtn = document.getElementById("fpb-clear-btn");
+    const fpbOpenBtn = document.getElementById("fpb-open-btn");
+
+    closeBtn?.addEventListener("click", () => hideBankCoachmark(true));
+    okBtn?.addEventListener("click", () => hideBankCoachmark(true));
+
+    fpbClearBtn?.addEventListener("click", () => {
+        hideBankCoachmark(false);
+        clearCartBtn?.click();
+    });
+
+    fpbOpenBtn?.addEventListener("click", () => {
+        hideBankCoachmark(true);
+        const { testPaperBtn } = getBankActionButtons();
+        testPaperBtn?.click();
+    });
+
+    // 点 Quick Guide 的第 1 步可随时重新弹出箭头引导
+    document.querySelector('.wf-step[data-wf-step="1"]')?.addEventListener("click", () => {
+        setTimeout(() => {
+            showBankCoachmark({
+                mode: bankUxState.lastCartCount > 0 ? "paper" : "both",
+                count: bankUxState.lastCartCount
+            });
+        }, 140);
+    });
+
+    // 监听交互：点任何动作按钮立即关闭气泡、重置无操作计时器，并同步悬浮条显隐
+    document.addEventListener("click", (e) => {
+        const { autoPickBtn, testPaperBtn } = getBankActionButtons();
+        if (autoPickBtn?.contains(e.target) || testPaperBtn?.contains(e.target)) {
+            hideBankCoachmark(true);
+        } else if (!e.target.closest("#bank-ux-coachmark") && !e.target.closest('.wf-step[data-wf-step="1"]')) {
+            hideBankCoachmark(false);
+        }
+        setTimeout(() => {
+            if (!isBankViewActiveAndClear()) hideBankCoachmark(false);
+            updateFloatingPaperBar();
+            scheduleBankIdleNudge();
+        }, 60);
+    });
+
+    document.addEventListener("keydown", () => {
+        if (isBankViewActiveAndClear()) scheduleBankIdleNudge();
+    });
+
+    window.addEventListener("resize", () => {
+        const card = document.getElementById("bank-ux-coachmark");
+        if (card?.classList.contains("show")) {
+            positionBankCoachmark(bankUxState.coachmarkMode);
+        }
+    });
+
+    // 首次初始化样式 & 新用户 1.8 秒后弹出首访引导
+    setTimeout(() => {
+        getBankActionButtons();
+        updateFloatingPaperBar();
+        let seen = false;
+        try { seen = localStorage.getItem(BANK_GUIDE_SEEN_KEY) === "1"; } catch (_) {}
+        if (!seen && isBankViewActiveAndClear()) {
+            bankUxState.idleZeroShownThisSession = true;
+            showBankCoachmark({ mode: "both", count: 0 });
+        } else {
+            scheduleBankIdleNudge();
+        }
+    }, 1800);
+})();

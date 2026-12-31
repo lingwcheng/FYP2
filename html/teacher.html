@@ -74,6 +74,34 @@
             <button type="button" class="wf-dismiss" id="hide-workflow-btn" title="Hide guide">✕</button>
         </div>
 
+        <!-- 智能箭头引导气泡（自动定位到右上角 Auto-Pick / Test Paper） -->
+        <div id="bank-ux-coachmark" class="ux-coachmark" role="status" aria-live="polite">
+            <div class="ux-coachmark-arrow" aria-hidden="true">▲</div>
+            <div class="ux-coachmark-head">
+                <span id="bank-ux-coachmark-title">Start Building Your Test Here</span>
+                <button type="button" id="bank-ux-coachmark-close" class="ux-coachmark-x" aria-label="Dismiss tip">✕</button>
+            </div>
+            <p id="bank-ux-coachmark-body">
+                Use <strong>Auto-Pick</strong> to assemble questions in 1 click, or click <strong>+ Add to Test</strong> below — then open <strong>Test Paper</strong> to publish a 6-digit PIN.
+            </p>
+            <div class="ux-coachmark-foot">
+                <span class="ux-coachmark-hint">Tip: Click Step 1 in Quick Guide anytime to replay</span>
+                <button type="button" id="bank-ux-coachmark-ok" class="ux-coachmark-ok">Got it</button>
+            </div>
+        </div>
+
+        <!-- 底部悬浮组卷快捷条（选中 >= 1 题时自动升起） -->
+        <div id="floating-paper-bar" class="floating-paper-bar" aria-live="polite">
+            <div class="fpb-info">
+                <span class="fpb-dot"></span>
+                <span id="fpb-text">0 questions selected</span>
+            </div>
+            <div class="fpb-actions">
+                <button type="button" id="fpb-clear-btn" class="fpb-btn-clear">Clear</button>
+                <button type="button" id="fpb-open-btn" class="fpb-btn-primary">Review &amp; Generate PIN →</button>
+            </div>
+        </div>
+
         <!-- ==================== 视图 1：宽屏题库 + 顶部双标签 + 滑出试卷抽屉 ==================== -->
         <div id="view-bank" class="view-section active">
             <div class="page-head bank-page-head">
